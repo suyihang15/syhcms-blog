@@ -158,7 +158,7 @@ body {
     backdrop-filter: blur(18px) saturate(150%);
     border-right: 1px solid var(--border);
     overflow-y: auto;
-    padding: 2.75rem 2rem 2rem;
+    padding: 2.75rem 2rem 2rem 1.5rem;
 }
 
 html.dark-mode .site-sidebar {
@@ -205,10 +205,10 @@ html.dark-mode .site-content {
     flex: 1 1 auto;
 }
 
-/* 正文量宽：左对齐贴侧栏；右侧紧靠看板娘（预留 160px，最大 1280px，不铺满） */
+/* 正文量宽：左对齐贴侧栏；右侧紧靠看板娘（预留 160px，最大 1600px，不铺满） */
 .content-area-full,
 .content-with-sidebar {
-    max-width: min(1280px, calc(100% - 160px));
+    max-width: min(1600px, calc(100% - 160px));
     margin: 0;
     margin-right: auto;
     display: block;
@@ -217,14 +217,14 @@ html.dark-mode .site-content {
 /* 单篇 / 页面：与首页列表同宽，视觉保持一致 */
 body.single .content-with-sidebar,
 body.page .content-with-sidebar {
-    max-width: min(1280px, calc(100% - 160px));
+    max-width: min(1600px, calc(100% - 160px));
 }
 
 /* 归档 / 统计 / 友链 这类版式页仍用宽列，与列表一致 */
 body.page-template-page-archive .content-with-sidebar,
 body.page-template-page-stats .content-with-sidebar,
 body.page-template-page-links .content-with-sidebar {
-    max-width: min(1280px, calc(100% - 160px));
+    max-width: min(1600px, calc(100% - 160px));
 }
 
 .content-with-sidebar {
@@ -368,7 +368,7 @@ body.page-template-page-links .content-with-sidebar {
     height: 16px;
 }
 
-/* 子菜单：默认收起，悬停/聚焦展开；改为静态缩进列表，覆盖旧主题的绝对定位下拉 */
+/* 子菜单：默认收起，点击右侧箭头展开/收起（折叠式，避免悬停误触与内容抖动） */
 .site-sidebar .sub-menu {
     position: static;
     list-style: none;
@@ -393,27 +393,29 @@ body.page-template-page-links .content-with-sidebar {
     z-index: auto;
 }
 
-.site-sidebar .menu-item-has-children:hover > .sub-menu,
-.site-sidebar .menu-item-has-children:focus-within > .sub-menu {
+.site-sidebar .menu-item-has-children.open > .sub-menu {
     display: block;
-    /* 覆盖旧主题 .menu-items li:hover > .sub-menu 的 translateY(4px)，
-       否则展开的子菜单会向下错位 4px、压住下一项文字 */
-    transform: none;
 }
 
-.site-sidebar .menu-item-has-children > a::after {
-    content: "+";
+.site-sidebar .submenu-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     margin-left: auto;
-    padding-left: 0.6rem;
-    font-size: 0.85rem;
+    padding: 0.2rem;
     color: var(--text-muted);
-    opacity: 0.6;
+    cursor: pointer;
+    border-radius: 3px;
+    flex: none;
+    transition: transform 0.18s ease, color 0.18s ease;
 }
 
-.site-sidebar .menu-item-has-children:hover > a::after,
-.site-sidebar .menu-item-has-children:focus-within > a::after {
-    content: "−";
-    opacity: 1;
+.site-sidebar .submenu-toggle:hover {
+    color: var(--primary);
+}
+
+.site-sidebar .menu-item-has-children.open > a .submenu-toggle {
+    transform: rotate(180deg);
 }
 
 .site-sidebar .sub-menu li {
@@ -536,6 +538,12 @@ body.page-template-page-links .content-with-sidebar {
     color: #fff;
     transform: none;
     box-shadow: none;
+}
+
+.social-rss:hover,
+.social-rss:focus-visible {
+    background: #f26522;
+    border-color: #f26522;
 }
 
 .theme-toggle {
@@ -671,6 +679,20 @@ article.post,
     border-radius: 3px;
     color: var(--text-muted);
     letter-spacing: 0.02em;
+}
+
+.post-sticky-badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.66rem;
+    line-height: 1;
+    padding: 2px 7px;
+    border-radius: 3px;
+    background: var(--primary-light);
+    color: var(--primary);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
 }
 
 .meta-sep {
@@ -1191,7 +1213,7 @@ html.dark-mode .comment-reply-notice {
 }
 
 .footer-inner {
-    max-width: min(1280px, calc(100% - 160px));
+    max-width: min(1600px, calc(100% - 160px));
     margin-left: 0;
     margin-right: auto;
     gap: 1.75rem;
@@ -1400,6 +1422,10 @@ body.reading-mode .site-main {
         padding: 0;
         overflow: visible;
         z-index: 100;
+        /* backdrop-filter 会成为 fixed 后代的包含块，导致移动端抽屉相对
+           .site-sidebar（位于文档顶部）定位，页面下滑后菜单开到屏幕外。 */
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
     }
 
     .sidebar-identity,
@@ -1515,10 +1541,14 @@ body.reading-mode .site-main {
     }
 
     .site-sidebar .site-nav.mobile-open .sub-menu {
-        display: block;
+        display: none;
         border-left: 1px solid var(--border);
         margin: 0.1rem 0 0.4rem;
         padding-left: 1rem;
+    }
+
+    .site-sidebar .site-nav.mobile-open .menu-item-has-children.open > .sub-menu {
+        display: block;
     }
 
     .site-sidebar .site-nav.mobile-open .menu-item-has-children > a::after {
@@ -1574,7 +1604,12 @@ body.reading-mode .site-main {
     }
 
     .content-with-sidebar,
-    .content-area-full {
+    .content-area-full,
+    body.single .content-with-sidebar,
+    body.page .content-with-sidebar,
+    body.page-template-page-archive .content-with-sidebar,
+    body.page-template-page-stats .content-with-sidebar,
+    body.page-template-page-links .content-with-sidebar {
         max-width: none;
     }
 
@@ -1595,6 +1630,10 @@ body.reading-mode .site-main {
     }
 
     .footer-inner {
+        /* 手机端页脚铺满整行，去掉桌面端为看板娘预留的 160px */
+        max-width: none;
+        margin-left: 0;
+        margin-right: 0;
         padding: 0 1.1rem;
     }
 
@@ -1680,29 +1719,30 @@ body.reading-mode .site-main {
     border-bottom: 1px solid var(--border);
 }
 
-/* 回顶 / 阅读模式按钮移到内容区左下，把右下角让给看板娘 */
+/* 回顶 / 阅读模式：右下角纵向排列，位于看板娘上方，右下角留给看板娘 */
 .back-to-top {
-    right: auto;
-    left: calc(288px + 1.75rem);
-    bottom: 2rem;
+    right: calc(1.25rem + env(safe-area-inset-right, 0px));
+    left: auto;
+    bottom: 300px;
 }
 
 .reading-mode-toggle {
-    right: auto;
-    left: calc(288px + 1.75rem);
+    right: calc(1.25rem + env(safe-area-inset-right, 0px));
+    left: auto;
+    bottom: 356px;
 }
 
 @media (max-width: 1024px) {
     .back-to-top {
-        left: 1.1rem;
-        right: auto;
-        bottom: 1.1rem;
+        right: calc(0.75rem + env(safe-area-inset-right, 0px));
+        left: auto;
+        bottom: 262px;
     }
 
     .reading-mode-toggle {
-        left: 1.1rem;
-        right: auto;
-        bottom: 4.4rem;
+        right: calc(0.75rem + env(safe-area-inset-right, 0px));
+        left: auto;
+        bottom: 316px;
     }
 }
 
@@ -1713,3 +1753,20 @@ body.reading-mode .site-main {
         bottom: calc(0.6rem + env(safe-area-inset-bottom, 0px));
     }
 }
+
+/* ============================================
+   暗色模式补充：原生控件配色 + Word 高亮兜底
+   ============================================ */
+/* 让输入框、下拉框、滚动条、自动填充等原生控件跟随明暗模式（移动端尤其明显） */
+:root { color-scheme: light; }
+html.dark-mode { color-scheme: dark; }
+@media (prefers-color-scheme: dark) {
+    html:not(.light-mode):not(.dark-mode) { color-scheme: dark; }
+}
+
+/* Word/富文本粘贴带入的 <mark> 高亮：内联底色被剥掉后，避免回退成浏览器默认黄底 */
+.entry-content mark {
+    background-color: transparent;
+    color: inherit;
+}
+

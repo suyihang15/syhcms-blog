@@ -129,6 +129,12 @@ $postId = (int) ($post['id'] ?? 0);
                         <option value="closed"<?= ($post['comment_status'] ?? 'open') === 'closed' ? ' selected' : '' ?>>关闭评论</option>
                     </select>
                 </div>
+                <?php if (!$isPage): ?>
+                <div class="admin-form-row">
+                    <label for="sticky">置顶</label>
+                    <label class="admin-check"><input type="checkbox" id="sticky" name="sticky" value="1"<?= ((int) ($post['sticky'] ?? 0)) === 1 ? ' checked' : '' ?>><span>置顶到首页顶部</span></label>
+                </div>
+                <?php endif; ?>
                 <?php if ($isPage): ?>
                 <div class="admin-form-row">
                     <label for="template">页面模板</label>

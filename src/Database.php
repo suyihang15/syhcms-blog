@@ -160,6 +160,12 @@ SQL
             );
             $pdo->exec('PRAGMA user_version = 2');
         }
+
+        if ($version < 3) {
+            $pdo->exec('ALTER TABLE posts ADD COLUMN sticky INTEGER NOT NULL DEFAULT 0');
+            $pdo->exec('CREATE INDEX IF NOT EXISTS posts_type_status_sticky ON posts (type, status, sticky DESC, created_at DESC)');
+            $pdo->exec('PRAGMA user_version = 3');
+        }
     }
 
     public static function all(string $sql, array $params = []): array

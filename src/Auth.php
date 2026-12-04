@@ -50,6 +50,8 @@ final class Auth
     public static function login(string $login, string $password): bool
     {
         $ip       = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+        // 顺手清理一天前的尝试记录，避免 login_attempts 表无限增长。
+        DB::exec('DELETE FROM login_attempts WHERE at < ?', [time() - 86400]);
         $attempts = (int) DB::val('SELECT COUNT(*) FROM login_attempts WHERE ip = ? AND at > ?', [$ip, time() - 900], 0);
         if ($attempts >= 10) {
             return false;

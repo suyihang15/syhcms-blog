@@ -383,6 +383,7 @@ body.admin-login {
 .admin-badge-draft { background: var(--a-tint); color: var(--a-muted); border-color: var(--a-border); }
 .admin-badge-pending { background: var(--a-warning-tint); color: var(--a-warning); border-color: #f4e2c3; }
 .admin-badge-spam, .admin-badge-trash { background: var(--a-danger-tint); color: var(--a-danger); border-color: #f6d4d4; }
+.admin-badge-sticky { background: var(--a-primary-tint); color: var(--a-primary); border-color: rgba(0, 113, 227, .25); }
 
 /* ---------------------------------------------------------------- 表单 */
 .admin-form { display: grid; gap: 16px; }

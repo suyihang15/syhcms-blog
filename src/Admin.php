@@ -231,6 +231,10 @@ final class Admin
             $this->postSave($type);
             return;
         }
+        if ($action === 'sticky' && $method === 'POST') {
+            $this->postSticky($type);
+            return;
+        }
         if ($action === 'delete' && $method === 'POST') {
             $this->postDelete($type);
             return;
@@ -366,6 +370,7 @@ final class Admin
             $created = now();
         }
         $commentStatus = ($_POST['comment_status'] ?? 'open') === 'closed' ? 'closed' : 'open';
+        $sticky = $type === 'post' && ($_POST['sticky'] ?? '') === '1' ? 1 : 0;
         $menuOrder = max(0, (int) ($_POST['menu_order'] ?? 0));
         $template = $type === 'page' ? (string) ($_POST['template'] ?? '') : '';
         if (!in_array($template, self::PAGE_TEMPLATES, true)) {
@@ -389,6 +394,7 @@ final class Admin
             'comment_status' => $commentStatus,
             'menu_order'     => $menuOrder,
             'template'       => $template,
+            'sticky'         => $sticky,
             'cover_id'       => $coverId,
         ];
 
@@ -457,6 +463,25 @@ final class Admin
         admin_refresh_term_counts();
         flash('success', '已删除。');
         redirect(admin_url($type === 'page' ? 'pages/' : 'posts/'));
+    }
+
+    private function postSticky(string $type): void
+    {
+        Auth::verifyCsrf();
+        if ($type !== 'post') {
+            $this->notFound();
+            return;
+        }
+        $id = (int) ($_POST['id'] ?? 0);
+        $post = $id > 0 ? DB::one("SELECT * FROM posts WHERE id = ? AND type = 'post'", [$id]) : null;
+        if (!$post) {
+            $this->notFound();
+            return;
+        }
+        $next = (int) $post['sticky'] === 1 ? 0 : 1;
+        DB::update('posts', ['sticky' => $next], 'id = ?', [$id]);
+        flash('success', $next === 1 ? '已置顶。' : '已取消置顶。');
+        redirect(admin_url('posts/'));
     }
 
     private function uniqueSlug(string $type, string $slug, int $excludeId): string
@@ -826,6 +851,11 @@ final class Admin
                 flash('error', '菜单名称和链接不能为空。');
                 redirect(admin_url('menu/'));
             }
+            $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+            if (in_array($scheme, ['javascript', 'data', 'vbscript'], true)) {
+                flash('error', '菜单链接不允许使用 ' . $scheme . ' 协议。');
+                redirect(admin_url('menu/'));
+            }
             $data = [
                 'menu'      => 'primary',
                 'parent_id' => $parent,
@@ -1033,6 +1063,13 @@ final class Admin
                         flash('error', '站点地址必须是完整的 http(s) URL。');
                         redirect(admin_url('settings/'));
                     }
+                }
+                if (in_array($key, ['background_image', 'homepage_cover_image'], true)
+                    && $value !== ''
+                    && !str_starts_with($value, '/')
+                    && (!filter_var($value, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $value))) {
+                    flash('error', $key . ' 需以 / 开头或为完整的 http(s) URL。');
+                    redirect(admin_url('settings/'));
                 }
                 if ($key === 'posts_per_page') {
                     $value = (string) max(1, min(50, (int) $value));

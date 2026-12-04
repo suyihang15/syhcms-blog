@@ -251,7 +251,7 @@
             // 窗口拉宽回桌面布局时菜单已被 CSS 隐藏，
             // 必须一起关掉，否则 body 的 overflow:hidden 会残留、整页无法滚动
             window.addEventListener('resize', () => {
-                if (window.innerWidth > 1240 && this.menu.classList.contains('mobile-open')) {
+                if (window.innerWidth > 1024 && this.menu.classList.contains('mobile-open')) {
                     this.closeMenu();
                 }
             });
@@ -1237,6 +1237,30 @@
     };
 
     // ============================================
+    // 侧栏子菜单：点击箭头折叠/展开
+    // ============================================
+    const SidebarSubmenu = {
+        init() {
+            document.querySelectorAll('.submenu-toggle').forEach((toggle) => {
+                toggle.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const li = toggle.closest('.menu-item-has-children');
+                    if (!li) return;
+                    const open = li.classList.toggle('open');
+                    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                });
+                toggle.addEventListener('keydown', (e) => {
+                    if (e.key !== 'Enter' && e.key !== ' ') return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    toggle.click();
+                });
+            });
+        }
+    };
+
+    // ============================================
     // 初始化所有模块
     // ============================================
     document.addEventListener('DOMContentLoaded', () => {
@@ -1246,6 +1270,7 @@
         TOC.init();
         ShareButtons.init();
         MobileMenu.init();
+        SidebarSubmenu.init();
         ThemeToggle.init();
         FontSize.init();
         ReadingMode.init();
