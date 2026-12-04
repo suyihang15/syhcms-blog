@@ -60,6 +60,11 @@ final class Frontend
         }
 
         if (preg_match('#^/page/(\d+)/$#', $path, $m)) {
+            // 搜索分页走 /page/n/?s=…，这里不能直接当首页翻页处理。
+            if (isset($_GET['s']) && trim((string) $_GET['s']) !== '') {
+                $this->search();
+                return;
+            }
             $this->home(max(1, (int) $m[1]));
             return;
         }
@@ -131,7 +136,7 @@ final class Frontend
         }
         $offset = ($paged - 1) * $this->perPage;
         $posts  = DB::all(
-            "SELECT * FROM posts WHERE type = 'post' AND status = 'publish' ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+            "SELECT * FROM posts WHERE type = 'post' AND status = 'publish' ORDER BY sticky DESC, created_at DESC, id DESC LIMIT ? OFFSET ?",
             [$this->perPage, $offset]
         );
         $this->renderPage('home', [
@@ -317,12 +322,14 @@ final class Frontend
                 $params
             );
         }
+        $coverUrl = (int) $post['cover_id'] > 0 ? media_url((int) $post['cover_id']) : '';
         $this->renderPage('single', [
             'title'       => $post['title'],
             'description' => post_excerpt($post, 150),
             'body_class'  => 'single single-post postid-' . (int) $post['id'],
             'canonical'   => abs_url(post_url($post)),
             'og_type'     => 'article',
+            'og_image'    => $coverUrl !== '' ? $coverUrl : og_image_url(),
             'post'        => $post,
             'cats'        => $cats,
             'tags'        => $tags,

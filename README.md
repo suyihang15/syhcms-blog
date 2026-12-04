@@ -2,6 +2,8 @@
 
 一个轻量的个人博客程序：PHP + SQLite，不需要 Composer，也不需要单独的数据库服务。上传、安装、写文章，就这三步。
 
+![version](https://img.shields.io/badge/version-1.4.0-blue) ![php](https://img.shields.io/badge/PHP-8.0%2B-777bb4) ![license](https://img.shields.io/badge/license-MIT-green)
+
 ## 功能特性
 
 **开箱即用的前台主题**
@@ -284,14 +286,48 @@ nginx -s reload
 恢复时把文件放回原位，确认目录权限可写即可。换域名后记得在后台把「站点地址」改掉。
 
 ## 效果展示
-本人博客网站（前端）   
-https://suyihang15.com/   
-<img width="2075" height="1403" alt="截图 2026-11-08 14-32-55" src="https://github.com/user-attachments/assets/20887b28-59df-495f-8eb1-c9a6999d7e85" />
-    
-后台（后端）       
-<img width="2083" height="1380" alt="截图 2026-11-08 14-06-49" src="https://github.com/user-attachments/assets/c869f09a-08fc-4b3c-9df5-737824518dc4" />
+
+在线演示：https://suyihang15.com/
+
+| 首页（亮色） | 文章页 |
+|---|---|
+| ![首页](docs/screenshots/home.png) | ![文章页](docs/screenshots/post.png) |
+
+| 暗色模式 | 归档页 |
+|---|---|
+| ![暗色](docs/screenshots/dark.png) | ![归档](docs/screenshots/archive.png) |
+
+后台（后端）
+
+<img width="2083" height="1380" alt="后台截图" src="https://github.com/user-attachments/assets/c869f09a-08fc-4b3c-9df5-737824518dc4" />
 
 
+
+## 更新日志
+
+### v1.4.0（2026-12）
+
+**前台体验**
+
+- 新增 **阅读模式**：文章页右上角一键切换到纯阅读视图，去掉干扰元素，适合长文
+- 新增 **返回顶部按钮**：滚动后右下角浮出，点击平滑回顶
+- 新增 **文章置顶**：后台勾选「置顶」，首页固定在最前，卡片带「置顶」标记
+- 友链页在页脚增加入口，没进导航也能找到
+
+**SEO / 结构化数据**
+
+- 全站输出 `WebSite` + `SearchAction` 的 JSON-LD，站内搜索结果可直接进搜索引擎
+- 文章页输出 `Article` 结构化数据（标题、作者、发布时间、封面、字数）
+
+**后台与安全**
+
+- 菜单链接增加协议校验，`javascript:`、`data:`、`vbscript:` 一律拒绝保存
+- 设置项里的图片地址做格式校验，只接受站内路径或以 `/` 开头的相对地址、完整 `http(s)` 链接
+- 修复搜索结果翻页异常（`/page/n/?s=关键词` 之前会被当成首页翻页）
+
+**版本号**
+
+- `config.php` 增加 `version` 字段，当前 `1.4.0`
 
 ## 许可
 

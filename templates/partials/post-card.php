@@ -10,6 +10,7 @@ $dateIso     = $updatedTs > 0 ? iso_date((string) $post['updated_at']) : iso_dat
 <article id="post-<?= (int) $post['id'] ?>" class="post">
     <div class="post-list-head">
         <span class="post-list-date">
+            <?php if ((int) ($post['sticky'] ?? 0) > 0): ?><span class="post-sticky-badge">置顶</span><?php endif; ?>
             <time class="meta-date" datetime="<?= e($dateIso) ?>"><?= e($shownDate) ?></time>
             <?php if ($isUpdated): ?><span class="meta-updated-mark">更新</span><?php endif; ?>
         </span>

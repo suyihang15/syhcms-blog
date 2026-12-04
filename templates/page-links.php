@@ -128,7 +128,7 @@ $siteIntro = trim((string) setting('links_page_site_intro', '互帮互助，万�
                                 <ul class="friend-site-info">
                                     <li><span>名称</span><?= e($siteInfo['name']) ?></li>
                                     <li><span>地址</span><code><?= e($siteInfo['url']) ?></code></li>
-                                    <?php if ($siteInfo['icon'] !== ''): ?><li><span>图标</span><code><?= e($siteInfo['icon']) ?></code></li><?php endif; ?>
+                                    <?php if ($siteInfo['icon'] !== ''): ?><li><span>图标</span><code><?= e(abs_url($siteInfo['icon'])) ?></code></li><?php endif; ?>
                                     <?php if ($siteInfo['desc'] !== ''): ?><li><span>描述</span><?= e($siteInfo['desc']) ?></li><?php endif; ?>
                                     <?php if ($siteIntro !== ''): ?><li class="friend-site-intro"><span>简介</span><?= e($siteIntro) ?></li><?php endif; ?>
                                 </ul>

@@ -62,6 +62,39 @@ $statDays     = intdiv(max(0, time() - site_launch_ts()), 86400);
     <link rel="icon" href="<?= e($icon) ?>">
     <link rel="apple-touch-icon" href="<?= e($icon) ?>">
     <?php endif; ?>
+    <?php
+    $jsonLd = [];
+    $jsonLd[] = [
+        '@context'      => 'https://schema.org',
+        '@type'         => 'WebSite',
+        'name'          => $siteName,
+        'description'   => $siteDesc,
+        'url'           => site_url() . '/',
+        'potentialAction' => [
+            '@type'       => 'SearchAction',
+            'target'      => site_url() . '/?s={search_term_string}',
+            'query-input' => 'required name=search_term_string',
+        ],
+    ];
+    $syhPost = $GLOBALS['syh_post'] ?? null;
+    if (is_array($syhPost) && ($syhPost['type'] ?? '') === 'post' && str_contains($bodyClass, 'single')) {
+        $article = [
+            '@context'        => 'https://schema.org',
+            '@type'           => 'Article',
+            'headline'        => (string) $syhPost['title'],
+            'description'     => $desc,
+            'datePublished'   => iso_date((string) $syhPost['created_at']),
+            'dateModified'    => iso_date((string) $syhPost['updated_at']),
+            'author'          => ['@type' => 'Person', 'name' => post_author_name($syhPost)],
+            'mainEntityOfPage' => ['@type' => 'WebPage', '@id' => $canonical],
+        ];
+        if ($ogImage !== '') {
+            $article['image'] = $ogImage;
+        }
+        $jsonLd[] = $article;
+    }
+    ?>
+    <script type="application/ld+json"><?= json_encode(count($jsonLd) === 1 ? $jsonLd[0] : $jsonLd, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?></script>
     <link rel="stylesheet" href="/assets/site.css?v=<?= e($cssVer) ?>">
     <?php $reVer = is_file(SYH_ROOT . '/public/assets/site-redesign.css') ? (string) filemtime(SYH_ROOT . '/public/assets/site-redesign.css') : '1'; ?>
     <link rel="stylesheet" href="/assets/site-redesign.css?v=<?= e($reVer) ?>">
@@ -161,5 +194,5 @@ $statDays     = intdiv(max(0, time() - site_launch_ts()), 86400);
         </div>
 
     <?php $banner = trim((string) setting('homepage_banner_text', '')); if ($banner !== '' && str_contains($bodyClass, 'home')): ?>
-    <div class="site-banner"><p><?= $banner ?></p></div>
+    <div class="site-banner"><p><?= e($banner) ?></p></div>
     <?php endif; ?>

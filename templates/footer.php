@@ -31,11 +31,6 @@ if (!$isPost) {
 }
 $mascot       = mascot_config();
 ?>
-<button class="back-to-top" aria-label="返回顶部">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <polyline points="18 15 12 9 6 15"></polyline>
-    </svg>
-</button>
 <footer class="site-footer">
     <div class="footer-inner">
     <?php if ($hasDonation || $linksCount > 0): ?>
@@ -134,7 +129,7 @@ $mascot       = mascot_config();
             <?php if ($icp !== '' && $psb !== ''): ?> · <?php endif; ?>
             <?php if ($psb !== ''): ?><?php if ($psbUrl !== ''): ?><a href="<?= e($psbUrl) ?>" target="_blank" rel="noopener nofollow"><?= e($psb) ?></a><?php else: ?><?= e($psb) ?><?php endif; ?><?php endif; ?>
         </p>
-        <p><a href="/feed/">RSS 订阅</a><?php if ($linksPage): ?> · <a href="<?= e(post_url($linksPage)) ?>">友链</a><?php endif; ?></p>
+        <?php if ($linksPage): ?><p><a href="<?= e(post_url($linksPage)) ?>">友链</a></p><?php endif; ?>
         <?php $mascotLabel = mb_strtolower((string) ($mascot['name'] ?? '')); ?>
         <?php if ($mascot && (str_contains($mascotLabel, 'deepseek') || str_contains($mascotLabel, '肥鱼'))): ?>
         <p class="site-credit">看板娘：DeepSeek-chan（大肥鱼） · 原画 神宫凉子 · Live2D 建模 霓虹猫_NeonNeko</p>
@@ -144,6 +139,19 @@ $mascot       = mascot_config();
 </footer>
 </div><!-- /.site-content -->
 </div><!-- /.site-wrapper -->
+<button class="back-to-top" aria-label="返回顶部">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="18 15 12 9 6 15"></polyline>
+    </svg>
+</button>
+<?php if ($isPost): ?>
+<button class="reading-mode-toggle" aria-label="阅读模式" title="阅读模式">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+        <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+    </svg>
+</button>
+<?php endif; ?>
 <?php $mascotVer = is_file(SYH_ROOT . '/public/assets/mascot.js') ? (string) filemtime(SYH_ROOT . '/public/assets/mascot.js') : '1'; ?>
 <?php if ($mascot): ?>
 <?php $live2dVer = is_file(SYH_ROOT . '/public/assets/live2d.js') ? (string) filemtime(SYH_ROOT . '/public/assets/live2d.js') : '1'; ?>

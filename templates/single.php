@@ -24,6 +24,7 @@ $shareTitle = (string) $post['title'];
                 <header>
                     <h1 class="entry-title"><?= e($post['title']) ?></h1>
                     <div class="entry-meta">
+                        <?php if ((int) ($post['sticky'] ?? 0) > 0): ?><span class="post-sticky-badge">置顶</span><span class="meta-sep">·</span><?php endif; ?>
                         <span class="meta-date"><?= e(format_date((string) $post['created_at'])) ?></span>
                         <span class="meta-sep">·</span>
                         <span class="meta-author"><?= e(post_author_name($post)) ?></span>
@@ -57,13 +58,6 @@ $shareTitle = (string) $post['title'];
                     <button class="font-size-btn font-size-reset" aria-label="重置字号">A</button>
                     <button class="font-size-btn font-size-increase" aria-label="增大字号">A+</button>
                 </div>
-                <button class="reading-mode-toggle" aria-label="阅读模式" title="阅读模式">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
-                        <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
-                    </svg>
-                </button>
-
                 <div class="entry-content"><?= content_with_toc((string) $post['content']) ?></div>
 
                 <?php if ($tags): ?>
