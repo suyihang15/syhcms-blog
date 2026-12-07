@@ -130,10 +130,6 @@ $mascot       = mascot_config();
             <?php if ($psb !== ''): ?><?php if ($psbUrl !== ''): ?><a href="<?= e($psbUrl) ?>" target="_blank" rel="noopener nofollow"><?= e($psb) ?></a><?php else: ?><?= e($psb) ?><?php endif; ?><?php endif; ?>
         </p>
         <?php if ($linksPage): ?><p><a href="<?= e(post_url($linksPage)) ?>">友链</a></p><?php endif; ?>
-        <?php $mascotLabel = mb_strtolower((string) ($mascot['name'] ?? '')); ?>
-        <?php if ($mascot && (str_contains($mascotLabel, 'deepseek') || str_contains($mascotLabel, '肥鱼'))): ?>
-        <p class="site-credit">看板娘：DeepSeek-chan（大肥鱼） · 原画 神宫凉子 · Live2D 建模 霓虹猫_NeonNeko</p>
-        <?php endif; ?>
     </div>
     </div>
 </footer>
@@ -152,8 +148,10 @@ $mascot       = mascot_config();
     </svg>
 </button>
 <?php endif; ?>
+
+<?php $mascotType = (string) setting('mascot_type', 'whale'); ?>
+<?php if ($mascotType === 'live2d' && $mascot): ?>
 <?php $mascotVer = is_file(SYH_ROOT . '/public/assets/mascot.js') ? (string) filemtime(SYH_ROOT . '/public/assets/mascot.js') : '1'; ?>
-<?php if ($mascot): ?>
 <?php $live2dVer = is_file(SYH_ROOT . '/public/assets/live2d.js') ? (string) filemtime(SYH_ROOT . '/public/assets/live2d.js') : '1'; ?>
 <aside id="mascot" class="mascot mascot-size-<?= e($mascot['size']) ?>" aria-label="看板娘"
        data-size="<?= e($mascot['size']) ?>"
@@ -194,6 +192,278 @@ $mascot       = mascot_config();
 </aside>
 <script src="/assets/mascot.js?v=<?= e($mascotVer) ?>" defer></script>
 <script src="/assets/live2d.js?v=<?= e($live2dVer) ?>" defer></script>
+<?php elseif (setting_bool('whale_enabled', true)): ?>
+<?php
+// 鲸鱼娘看板娘（MIT，来源见 /assets/whale/SOURCE.txt）。
+// 她的台词/姿态状态机在 whale-moe-core.js，渲染在 dsh-whale-moe.js，素材在 /assets/whale/generated/。
+$whaleJsVer   = is_file(SYH_ROOT . '/public/assets/whale/dsh-whale-moe.js') ? (string) filemtime(SYH_ROOT . '/public/assets/whale/dsh-whale-moe.js') : '1';
+$whaleCoreVer = is_file(SYH_ROOT . '/public/assets/whale/whale-moe-core.js') ? (string) filemtime(SYH_ROOT . '/public/assets/whale/whale-moe-core.js') : '1';
+$whaleCssVer  = is_file(SYH_ROOT . '/public/assets/whale/dsh-whale-moe.css') ? (string) filemtime(SYH_ROOT . '/public/assets/whale/dsh-whale-moe.css') : '1';
+?>
+<link rel="stylesheet" href="/assets/whale/dsh-whale-moe.css?v=<?= e($whaleCssVer) ?>">
+<script src="/assets/whale/whale-moe-core.js?v=<?= e($whaleCoreVer) ?>"></script>
+<script src="/assets/whale/dsh-whale-moe.js?v=<?= e($whaleJsVer) ?>" defer></script>
+<script>
+// 点她一下 = 打开右下的 AI 助手，等于跟她说话；再点一次收起
+document.addEventListener('click', function (e) {
+  var frame = e.target.closest && e.target.closest('[data-dsh-whale-frame]');
+  if (!frame) return;
+  var fab = document.getElementById('ai-fab');
+  if (fab) fab.click();
+});
+</script>
+<?php endif; ?>
+<?php if (function_exists('ai_enabled') && ai_enabled()): ?>
+<!-- ============ 站内 AI 助手（后台可关；问题不落库） ============ -->
+<style>
+/* 全部用站点自己的设计变量（--primary / --radius / --shadow / --border），
+   这样换主题、切深色都会自动跟着变，不会像贴上去的野组件。 */
+#ai-fab{position:fixed;right:190px;bottom:32px;z-index:900;display:inline-flex;align-items:center;justify-content:center;
+  width:40px;height:40px;padding:0;border-radius:var(--radius-full);border:1px solid var(--border);
+  background:var(--bg-card);color:var(--text-secondary);cursor:pointer;
+  -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
+  box-shadow:var(--shadow-sm);transition:var(--transition)}
+#ai-fab svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#ai-fab:hover{color:var(--primary);border-color:var(--primary);transform:translateY(-2px);box-shadow:var(--shadow)}
+#ai-fab::after{content:attr(data-tip);position:absolute;right:50px;top:50%;transform:translateY(-50%) translateX(4px);
+  white-space:nowrap;font-size:.75rem;color:var(--text-secondary);background:var(--bg-card-solid);
+  border:1px solid var(--border);border-radius:var(--radius-xs);padding:.2rem .55rem;opacity:0;pointer-events:none;
+  transition:var(--transition);box-shadow:var(--shadow-sm)}
+#ai-fab:hover::after{opacity:1;transform:translateY(-50%) translateX(0)}
+
+#ai-panel{position:fixed;right:14px;bottom:224px;z-index:901;width:min(92vw,320px);height:min(56vh,420px);
+  display:flex;flex-direction:column;background:var(--bg-card-solid, #fff);border:1px solid var(--border);
+  border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-lg);
+  opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .25s cubic-bezier(.4,0,.2,1),transform .25s cubic-bezier(.4,0,.2,1)}
+#ai-panel[data-open="1"]{opacity:1;transform:none;pointer-events:auto}
+/* 右下角收窄，像从她那边说出来的气泡 */
+#ai-panel{border-bottom-right-radius:6px}
+
+
+.ai-head{display:flex;align-items:center;gap:.55rem;padding:.7rem 1rem;border-bottom:1px solid var(--border)}
+.ai-avatar{width:28px;height:28px;border-radius:50%;object-fit:cover;background:var(--bg-secondary)}
+.ai-id{flex:1;display:flex;align-items:baseline;gap:.5rem;min-width:0}
+.ai-id b{font-size:.9rem;font-weight:600;color:var(--text)}
+.ai-id span{font-size:.74rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ai-icobtn{border:0;background:transparent;color:var(--text-muted);cursor:pointer;padding:.3rem;border-radius:var(--radius-xs);
+  display:inline-flex;transition:var(--transition)}
+.ai-icobtn:hover{background:var(--bg-secondary);color:var(--text)}
+.ai-icobtn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+.ai-log{flex:1;overflow-y:auto;padding:1.05rem 1.05rem .5rem;display:flex;flex-direction:column;gap:.8rem}
+.ai-log::-webkit-scrollbar{width:6px}
+.ai-log::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.ai-row{display:flex;gap:.55rem;align-items:flex-start}
+.ai-row.user{justify-content:flex-end}
+.ai-mini{width:28px;height:28px;border-radius:50%;object-fit:cover;flex:0 0 28px;background:var(--bg-secondary)}
+.ai-msg{max-width:74%;padding:.6rem .85rem;border-radius:var(--radius);font-size:.9rem;line-height:1.75;white-space:pre-wrap;word-break:break-word}
+.ai-row.bot .ai-msg{background:var(--bg-secondary);color:var(--text);border:1px solid var(--border)}
+.ai-row.user .ai-msg{background:var(--primary);color:#fff}
+.ai-foot{display:flex;gap:.4rem;padding:.1rem 1.05rem .3rem;flex-wrap:wrap;align-items:center}
+.ai-foot .grow{flex:1}
+.ai-chip{font:inherit;font-size:.76rem;color:var(--text-secondary);background:var(--bg-secondary);
+  border:1px solid var(--border);border-radius:var(--radius-full);padding:.28rem .65rem;cursor:pointer;
+  display:inline-flex;align-items:center;gap:.3rem;transition:var(--transition);text-decoration:none}
+.ai-chip:hover{border-color:var(--primary);color:var(--primary)}
+.ai-chips{display:flex;gap:.4rem;flex-wrap:wrap;padding:0 1.05rem .4rem}
+.ai-chips button{font:inherit;font-size:.79rem;color:var(--text-secondary);background:var(--bg-secondary);
+  border:1px solid var(--border);border-radius:var(--radius-full);padding:.32rem .75rem;cursor:pointer;transition:var(--transition)}
+.ai-chips button:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-light)}
+.ai-dots{display:inline-flex;gap:3px;align-items:center;height:20px}
+.ai-dots i{width:5px;height:5px;border-radius:50%;background:var(--text-muted);opacity:.6;animation:aiBounce 1.1s infinite}
+.ai-dots i:nth-child(2){animation-delay:.15s}
+.ai-dots i:nth-child(3){animation-delay:.3s}
+@keyframes aiBounce{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-4px);opacity:1}}
+
+.ai-form{display:flex;gap:.5rem;align-items:center;padding:.55rem .75rem .8rem}
+.ai-form input{flex:1;height:44px;padding:0 .95rem;border:1px solid transparent;border-radius:var(--radius-sm);
+  background:var(--bg-secondary);color:var(--text);font:inherit;font-size:.9rem;outline:none;transition:var(--transition)}
+.ai-form input::placeholder{color:var(--text-muted)}
+.ai-form input:focus{background:var(--bg-card-solid);border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-light)}
+.ai-send{width:38px;height:38px;flex:0 0 38px;border:0;border-radius:var(--radius-full);background:var(--primary);color:#fff;
+  cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:var(--transition)}
+.ai-send:hover{background:var(--primary-hover)}
+.ai-send:disabled{background:var(--bg-secondary);color:var(--text-muted);cursor:default}
+.ai-send svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ai-tip{font-size:.68rem;color:var(--text-muted);text-align:center;padding:0 0 .55rem}
+
+/* 让她真的“活”起来：原版只有 3px 呼吸位移，博客没有宿主事件，看着像张静图。
+   这里用自己的关键帧（呼吸 + 轻微左右摆动 + 偶尔歪头），用 !important 盖过她的规则。 */
+[data-dsh-whale-root] [data-dsh-whale-frame]{
+  transform-origin: 50% 92%;
+  animation: syhWhaleSway 7.2s ease-in-out infinite !important;
+}
+@keyframes syhWhaleSway{
+  0%   {transform: translateY(0)      rotate(-1deg)}
+  18%  {transform: translateY(-3px)   rotate(0deg)}
+  38%  {transform: translateY(-1px)   rotate(1.1deg)}
+  55%  {transform: translateY(-3.5px) rotate(1.6deg)}
+  72%  {transform: translateY(-1px)   rotate(.2deg)}
+  88%  {transform: translateY(-2px)   rotate(-.6deg)}
+  100% {transform: translateY(0)      rotate(-1deg)}
+}
+@media (prefers-reduced-motion: reduce){
+  [data-dsh-whale-root] [data-dsh-whale-frame]{animation: none !important}
+}
+
+/* 游戏页：她要盖在游戏上，直接不显示（正文里也没有遮挡） */
+body.page-template-page-game [data-dsh-whale-root],
+body.page-template-page-game #ai-fab,
+body.page-template-page-game #ai-panel { display: none !important; }
+
+/* 手机：同一个气泡，贴边显示；鲸鱼娘缩小到右下角 */
+@media (max-width: 768px){
+  #ai-fab{right:118px;bottom:26px;width:36px;height:36px}
+  #ai-panel{right:10px;left:auto;bottom:186px;width:min(94vw,340px);height:min(64vh,460px);border-radius:16px}
+  [data-dsh-whale-root]{transform:scale(.82);transform-origin:100% 100%}
+}
+</style>
+
+<button type="button" id="ai-fab" aria-expanded="false" aria-label="和鲸鱼娘聊聊" data-tip="和鲸鱼娘聊聊">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.3 9.3 0 0 1-3.6-.7L3 21l1.4-4.1A8.2 8.2 0 0 1 3.6 11.5 8.4 8.4 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5z"/></svg>
+</button>
+
+<div id="ai-panel" role="dialog" aria-label="站内 AI 助手" data-open="0">
+  <div class="ai-head">
+    <img class="ai-avatar" src="/assets/whale/generated/dsh-whale-state-idle-cute.webp" alt="">
+    <div class="ai-id"><b>鲸鱼娘</b><span>在听</span></div>
+    <button type="button" class="ai-icobtn" id="ai-clear" aria-label="清空对话" title="清空对话">
+      <svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
+    </button>
+    <button type="button" class="ai-icobtn" id="ai-close" aria-label="关闭">
+      <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="ai-log" id="ai-log"></div>
+  <div class="ai-foot" id="ai-foot"></div>
+  <form class="ai-form" id="ai-form">
+    <input type="text" id="ai-input" maxlength="300" placeholder="问问鲸鱼娘…" autocomplete="off">
+    <button type="submit" class="ai-send" id="ai-send" aria-label="发送" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+    </button>
+  </form>
+  <div class="ai-tip">回答可能不准 · 问题不会被保存</div>
+</div>
+
+<script>
+(function () {
+  if (/\.github\.io$/.test(location.hostname)) return;
+  var fab   = document.getElementById('ai-fab'),
+      panel = document.getElementById('ai-panel'),
+      log   = document.getElementById('ai-log'),
+      foot  = document.getElementById('ai-foot'),
+      form  = document.getElementById('ai-form'),
+      input = document.getElementById('ai-input'),
+      send  = document.getElementById('ai-send'),
+      avatar = '/assets/whale/generated/dsh-whale-state-idle-cute.webp',
+      busy = false, greeted = false;
+
+  function scroll() { log.scrollTop = log.scrollHeight; }
+
+  function row(role) {
+    var r = document.createElement('div');
+    r.className = 'ai-row ' + role;
+    if (role === 'bot') {
+      var img = document.createElement('img');
+      img.className = 'ai-mini'; img.src = avatar; img.alt = '';
+      r.appendChild(img);
+    }
+    var b = document.createElement('div');
+    b.className = 'ai-msg';
+    r.appendChild(b);
+    log.appendChild(r);
+    scroll();
+    return b;
+  }
+
+  function say(text, role) {
+    var b = row(role);
+    b.textContent = text;
+    scroll();
+    return b;
+  }
+
+  function typing() {
+    var b = row('bot');
+    b.innerHTML = '<span class="ai-dots"><i></i><i></i><i></i></span>';
+    return b.parentNode;
+  }
+
+  function setFoot(refs) {
+    foot.innerHTML = '';
+    if (refs && refs.length) {
+      refs.forEach(function (r) {
+        var a = document.createElement('a');
+        a.className = 'ai-chip'; a.href = r.url; a.textContent = '↗ ' + r.title;
+        foot.appendChild(a);
+      });
+      var g = document.createElement('span'); g.className = 'grow'; foot.appendChild(g);
+    }
+  }
+
+  function greeting() {
+    if (greeted) return;
+    greeted = true;
+    say('来了。想找什么直接问，站里写过的我基本都记得。', 'bot');
+    var chips = document.createElement('div');
+    chips.className = 'ai-chips';
+    [['站里有哪些小游戏', '站里有哪些小游戏'], ['这站怎么备份的', '这站怎么备份的'], ['博主是谁', '博主是谁']].forEach(function (c) {
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.textContent = c[0];
+      btn.addEventListener('click', function () { ask(c[1]); });
+      chips.appendChild(btn);
+    });
+    log.appendChild(chips);
+    setFoot([]);
+    scroll();
+  }
+
+  function open() {
+    panel.setAttribute('data-open', '1');
+    fab.setAttribute('aria-expanded', 'true');
+    greeting();
+    setTimeout(function () { input.focus(); }, 200);
+  }
+  function close() {
+    panel.setAttribute('data-open', '0');
+    fab.setAttribute('aria-expanded', 'false');
+  }
+
+  fab.addEventListener('click', function () {
+    panel.getAttribute('data-open') === '1' ? close() : open();
+  });
+  document.getElementById('ai-close').addEventListener('click', close);
+  document.getElementById('ai-clear').addEventListener('click', function () {
+    log.innerHTML = ''; foot.innerHTML = ''; greeted = false; greeting();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  input.addEventListener('input', function () { send.disabled = input.value.trim() === '' || busy; });
+
+  function ask(q) {
+    q = (q || '').trim();
+    if (!q || busy) return;
+    busy = true; send.disabled = true; input.value = '';
+    say(q, 'user');
+    var t = typing();
+    fetch('/ai/ask/', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({q: q})
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      t.remove();
+      if (!d.ok) { say(d.error || '出错了，等下再试。', 'bot'); return; }
+      say(d.answer, 'bot');
+      setFoot(d.refs || []);
+    }).catch(function () {
+      t.remove();
+      say('网络不太好，再试一次？', 'bot');
+    }).then(function () {
+      busy = false;
+      send.disabled = input.value.trim() === '';
+    });
+  }
+
+  form.addEventListener('submit', function (e) { e.preventDefault(); ask(input.value); });
+})();
+</script>
 <?php endif; ?>
 <script>window.syhStats = <?= json_encode([
     'hitEndpoint'   => '/api/hit',

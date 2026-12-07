@@ -8,8 +8,11 @@ $renderTree = function (array $items, int $depth = 0, string $replyTo = '') use 
     echo '<ol class="comment-list' . ($depth > 0 ? ' comment-children' : '') . '">';
     foreach ($items as $c) {
         $children = is_array($c['children'] ?? null) ? $c['children'] : [];
-        $isAdmin  = comment_author_is_admin($c);
-        $classes  = 'comment' . ($children ? ' parent' : '') . ($isAdmin ? ' comment-by-admin' : '');
+        $isOwner  = comment_is_owner($c);          // 博主：通知邮箱本人或管理员账号
+        $isFriend = !$isOwner && comment_is_friend($c);  // 好友：网站域名在友链好友组里
+        $isAdmin  = $isOwner;
+        $isPinned = (int) ($c['pinned'] ?? 0) === 1;
+        $classes  = 'comment' . ($children ? ' parent' : '') . ($isAdmin ? ' comment-by-admin' : '') . ($isPinned ? ' is-pinned' : '');
         $author   = (string) $c['author'];
         $avatar   = avatar_url((string) $c['email'], 48);
         echo '<li id="comment-' . (int) $c['id'] . '" class="' . $classes . '">';
@@ -24,8 +27,13 @@ $renderTree = function (array $items, int $depth = 0, string $replyTo = '') use 
         } else {
             echo '<b class="fn">' . e($author) . '</b>';
         }
+        if ($isPinned) {
+            echo '<span class="comment-pin-badge">置顶</span>';
+        }
         if ($isAdmin) {
             echo '<span class="comment-role-badge">博主</span>';
+        } elseif ($isFriend) {
+            echo '<span class="comment-friend-badge">好友</span>';
         }
         echo '</div><div class="comment-metadata">';
         if ($replyTo !== '') {
@@ -33,8 +41,26 @@ $renderTree = function (array $items, int $depth = 0, string $replyTo = '') use 
         }
         echo '<a href="#comment-' . (int) $c['id'] . '"><time datetime="' . e(iso_date((string) $c['created_at'])) . '">' . e(format_date((string) $c['created_at'], 'Y-m-d H:i')) . '</time></a></div></footer>';
         echo '<div class="comment-content">' . nl2br(e((string) $c['content'])) . '</div>';
-        if ($post['comment_status'] === 'open') {
-            echo '<div class="reply"><button type="button" class="comment-reply-link" data-comment-id="' . (int) $c['id'] . '" data-author="' . e($author) . '" aria-label="回复 ' . e($author) . '">回复</button></div>';
+        // 评论配图：点开看大图
+        if (trim((string) ($c['image'] ?? '')) !== '') {
+            $imgUrl = '/wp-content/uploads/' . ltrim((string) $c['image'], '/');
+            echo '<p class="comment-image"><a href="' . e($imgUrl) . '" target="_blank" rel="noopener">'
+               . '<img src="' . e($imgUrl) . '" alt="评论配图" loading="lazy"></a></p>';
+        }
+        if ($post['comment_status'] === 'open' || Auth::can('manage')) {
+            echo '<div class="reply">';
+            if ($post['comment_status'] === 'open') {
+                echo '<button type="button" class="comment-reply-link" data-comment-id="' . (int) $c['id'] . '" data-author="' . e($author) . '" aria-label="回复 ' . e($author) . '">回复</button>';
+            }
+            if (Auth::can('manage')) {
+                $backPath = (string) parse_url(post_url($post), PHP_URL_PATH);
+                echo '<form class="comment-pin-form" action="/admin/comments/action/" method="post">' . Auth::csrfField();
+                echo '<input type="hidden" name="do" value="' . ($isPinned ? 'unpin' : 'pin') . '">';
+                echo '<input type="hidden" name="id" value="' . (int) $c['id'] . '">';
+                echo '<input type="hidden" name="back" value="' . e($backPath) . '">';
+                echo '<button type="submit" class="comment-pin-btn">' . ($isPinned ? '取消置顶' : '置顶') . '</button></form>';
+            }
+            echo '</div>';
         }
         echo '</article>';
         if ($children) {
@@ -45,6 +71,22 @@ $renderTree = function (array $items, int $depth = 0, string $replyTo = '') use 
     echo '</ol>';
 };
 ?>
+<style>
+.comment-pin-badge{flex-shrink:0;padding:1px 7px;border-radius:var(--radius-full,999px);
+  background:var(--primary);color:#fff;font-size:.6875rem;font-weight:600;line-height:1.6}
+.comment.is-pinned > .comment-body{border-left:2px solid var(--primary);padding-left:.85rem;
+  border-radius:2px;transition:border-color .25s ease}
+.comment-pin-form{display:inline;margin:0}
+.comment-pin-btn{border:0;background:transparent;color:var(--text-muted);font:inherit;
+  font-size:.75rem;cursor:pointer;padding:0;margin-left:.35rem;transition:color .15s}
+.comment-pin-btn:hover{color:var(--primary)}
+.comment-image{margin:.6rem 0 0}
+.comment-image img{max-width:min(100%,420px);max-height:320px;border-radius:10px;border:1px solid var(--border);display:block}
+.comment-form-image{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.comment-form-image label{flex:0 0 100%}
+.comment-image-hint{flex:1 1 100%;font-size:.76rem;color:var(--text-muted)}
+#comment-image-preview{max-width:180px;max-height:140px;border-radius:8px;border:1px solid var(--border)}
+</style>
 <div id="comments" class="comments-area">
     <?php foreach ($flashes as $f): ?>
     <div class="flash flash-<?= e((string) $f['type']) ?>"><?= e((string) $f['message']) ?></div>
@@ -79,7 +121,7 @@ $renderTree = function (array $items, int $depth = 0, string $replyTo = '') use 
     <?php if ($currentUser && Auth::can('manage')): ?>
     <p class="comment-notes comment-staff-note">已登录为 <strong><?= e((string) ($currentUser['display_name'] !== '' ? $currentUser['display_name'] : $currentUser['login'])) ?></strong>，提交后直接发布。</p>
     <?php endif; ?>
-    <form action="/comment/" method="post" class="comment-form" id="commentform">
+    <form action="/comment/" method="post" class="comment-form" id="commentform" enctype="multipart/form-data">
         <?= Auth::csrfField() ?>
         <input type="hidden" name="post_id" value="<?= (int) $post['id'] ?>">
         <input type="hidden" name="parent_id" id="comment-parent-id" value="0">
@@ -107,12 +149,35 @@ $renderTree = function (array $items, int $depth = 0, string $replyTo = '') use 
             <label for="comment_hp">请勿填写</label>
             <input type="text" id="comment_hp" name="comment_hp" tabindex="-1" autocomplete="new-password">
         </p>
+        <p class="comment-form-image">
+            <label for="comment-image">配图 <span class="optional">可选，最大 3MB</span></label>
+            <input id="comment-image" name="image" type="file" accept="image/png,image/jpeg,image/gif,image/webp">
+            <span class="comment-image-hint">上传后会自动去掉照片里的拍摄地点等信息。</span>
+            <img id="comment-image-preview" alt="" hidden>
+        </p>
         <p class="form-submit">
             <button type="submit" class="submit"><?= $guestbook ? '提交留言' : '提交评论' ?></button>
         </p>
     </form>
     <script>
     (function () {
+        // 选图后本地预览（不传服务器）
+        var fileInput = document.getElementById('comment-image');
+        var preview = document.getElementById('comment-image-preview');
+        if (fileInput && preview) {
+            fileInput.addEventListener('change', function () {
+                var f = fileInput.files && fileInput.files[0];
+                if (!f) { preview.hidden = true; preview.removeAttribute('src'); return; }
+                if (f.size > 3 * 1024 * 1024) {
+                    alert('图片超过 3MB，换一张小一点的吧');
+                    fileInput.value = '';
+                    preview.hidden = true;
+                    return;
+                }
+                preview.src = URL.createObjectURL(f);
+                preview.hidden = false;
+            });
+        }
         var form = document.getElementById('commentform');
         if (!form) return;
         var parentInput = document.getElementById('comment-parent-id');

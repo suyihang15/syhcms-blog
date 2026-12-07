@@ -124,7 +124,7 @@ $siteIntro = trim((string) setting('links_page_site_intro', '互帮互助，万�
                         <h2 class="friend-section-title" id="friend-apply-title"><?= e($applyTitle) ?></h2>
                         <div class="friend-apply-grid">
                             <div class="friend-apply-box">
-                                <h3>本站信息</h3>
+                                <h3>本站信息<span class="friend-owner-badge">博主</span></h3>
                                 <ul class="friend-site-info">
                                     <li><span>名称</span><?= e($siteInfo['name']) ?></li>
                                     <li><span>地址</span><code><?= e($siteInfo['url']) ?></code></li>
@@ -146,7 +146,31 @@ $siteIntro = trim((string) setting('links_page_site_intro', '互帮互助，万�
                                 <?php endif; ?>
                                 <?php if ($applyContact !== ''): ?><p class="friend-apply-contact">联系方式：<?= e($applyContact) ?></p><?php endif; ?>
                             </div>
+                            <?php if (setting_bool('link_request_open', true)): ?>
+                            <div class="friend-apply-box">
+                                <h3>在线提交</h3>
+                                <form class="friend-apply-form" action="/link-request/" method="post">
+                                    <?= Auth::csrfField() ?>
+                                    <input type="hidden" name="back" value="/友情链接/">
+                                    <div class="friend-apply-field"><input type="text" name="name" maxlength="40" placeholder="站点名称" required></div>
+                                    <div class="friend-apply-field"><input type="url" name="url" maxlength="200" placeholder="https://你的站点" required></div>
+                                    <div class="friend-apply-field"><input type="text" name="description" maxlength="100" placeholder="一句话介绍（选填）"></div>
+                                    <div style="display:none"><input type="text" name="website_hp" tabindex="-1" autocomplete="off"></div>
+                                    <button type="submit" class="friend-apply-submit">提交申请</button>
+                                    <p class="friend-apply-note">提交后会先过一遍机器初筛，最终由我人工确认；友链会自动交换，接受再投。</p>
+                                </form>
+                            </div>
+                            <?php endif; ?>
                         </div>
+                        <style>
+                        .friend-apply-form{display:flex;flex-direction:column;gap:.5rem}
+                        .friend-apply-field input{width:100%;padding:.55rem .7rem;border:1px solid var(--border);border-radius:8px;
+                          background:var(--bg);color:var(--text);font:inherit;font-size:.86rem}
+                        .friend-apply-submit{align-self:flex-start;padding:.5rem 1.1rem;border-radius:8px;border:1px solid var(--border);
+                          background:var(--primary-light);color:var(--text);font:inherit;font-size:.85rem;cursor:pointer}
+                        .friend-apply-submit:hover{border-color:var(--primary);color:var(--primary)}
+                        .friend-apply-note{font-size:.74rem;color:var(--text-muted);line-height:1.6;margin:0}
+                        </style>
                     </section>
                 </div>
             </article>

@@ -42,6 +42,8 @@ $tabs = [
                 <option value="pending">标记为待审核</option>
                 <option value="spam">标记为垃圾评论</option>
                 <option value="trash">移入回收站</option>
+                <option value="pin">置顶到评论区最前</option>
+                <option value="unpin">取消置顶</option>
                 <option value="delete">永久删除</option>
             </select>
             <button class="admin-btn" type="submit">批量操作</button>
@@ -88,7 +90,12 @@ $tabs = [
                     <span class="admin-muted">（文章已删除）</span>
                     <?php endif; ?>
                 </td>
-                <td><span class="admin-badge admin-badge-<?= e($statusValue) ?>"><?= e($statusLabels[$statusValue] ?? $statusValue) ?></span></td>
+                <td>
+                    <span class="admin-badge admin-badge-<?= e($statusValue) ?>"><?= e($statusLabels[$statusValue] ?? $statusValue) ?></span>
+                    <?php if ((int) ($row['pinned'] ?? 0) === 1): ?><span class="admin-badge admin-badge-approved">置顶</span><?php endif; ?>
+                    <?php $aiFlag = (string) ($row['ai_flag'] ?? ''); ?>
+                    <?php if ($aiFlag !== ''): ?><span class="admin-badge" style="background:rgba(230,126,34,.14);color:#b9651a;" title="AI 初筛结果，仅作参考">AI <?= e($aiFlag) ?></span><?php endif; ?>
+                </td>
                 <td class="admin-small admin-muted"><?= e(format_date((string) $row['created_at'], 'Y-m-d H:i')) ?></td>
                 <td>
                     <div class="row-actions">
@@ -106,6 +113,14 @@ $tabs = [
                             <input type="hidden" name="do" value="spam">
                             <input type="hidden" name="id" value="<?= (int) $row['id'] ?>">
                             <button class="admin-btn admin-btn-sm" type="submit">垃圾</button>
+                        </form>
+                        <?php endif; ?>
+                        <?php if ($statusValue === 'approved'): ?>
+                        <form action="<?= e(admin_url('comments/action/')) ?>" method="post">
+                            <?= Auth::csrfField() ?>
+                            <input type="hidden" name="do" value="<?= (int) ($row['pinned'] ?? 0) === 1 ? 'unpin' : 'pin' ?>">
+                            <input type="hidden" name="id" value="<?= (int) $row['id'] ?>">
+                            <button class="admin-btn admin-btn-sm" type="submit"><?= (int) ($row['pinned'] ?? 0) === 1 ? '取消置顶' : '置顶' ?></button>
                         </form>
                         <?php endif; ?>
                         <form action="<?= e(admin_url('comments/action/')) ?>" method="post" data-confirm="确定永久删除这条评论吗？">
