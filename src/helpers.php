@@ -62,6 +62,10 @@ function url(string $path = '/'): string
 
 function post_url(array $post): string
 {
+    // 小游戏页走 /game/<slug>/，与后台创建的页面区分开。
+    if ((string) ($post['template'] ?? '') === 'page-game.php') {
+        return url('game/' . rawurlencode((string) $post['slug']) . '/');
+    }
     return url(rawurlencode((string) $post['slug']) . '/');
 }
 
@@ -1085,6 +1089,12 @@ function comments_tree(int $postId): array
             $roots[] = $i;
         }
     }
+    // 置顶评论排到最前（只调根级顺序，子回复仍跟在各自父评论下）
+    usort($roots, static function (int $a, int $b) use ($rows): int {
+        $pa = (int) ($rows[$a]['pinned'] ?? 0);
+        $pb = (int) ($rows[$b]['pinned'] ?? 0);
+        return $pa === $pb ? $a <=> $b : $pb <=> $pa;
+    });
     $build = static function (int $i) use (&$build, $rows, $children): array {
         $row = $rows[$i];
         $row['children'] = [];
@@ -1096,10 +1106,454 @@ function comments_tree(int $postId): array
     return array_map($build, $roots);
 }
 
+/**
+ * 评论配图：把用户上传的图片存进 uploads，返回相对路径（失败返回 ''）。
+ *
+ * 隐私相关：
+ *  - 用 GD 重新编码一遍，顺手丢掉相机写进去的 EXIF（里面常有拍摄地点 GPS），
+ *    所以别人就算下载原图，也拿不到你家坐标；
+ *  - 文件名随机生成，不保留原始文件名（原文件名常含人名、设备名）；
+ *  - 只放行 jpg / png / gif / webp，大小上限 3MB。
+ */
+function comment_upload_image(array $file): string
+{
+    if (!isset($file['tmp_name'], $file['size'], $file['error']) || (int) $file['error'] !== UPLOAD_ERR_OK) {
+        return '';
+    }
+    if ((int) $file['size'] <= 0 || (int) $file['size'] > 3 * 1024 * 1024) {
+        return '';
+    }
+    $info = @getimagesize((string) $file['tmp_name']);
+    if ($info === false) {
+        return '';
+    }
+    $map = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_GIF => 'gif', IMAGETYPE_WEBP => 'webp'];
+    $type = (int) $info[2];
+    if (!isset($map[$type])) {
+        return '';
+    }
+    $ext  = $map[$type];
+    $rel  = date('Y/m') . '/' . bin2hex(random_bytes(10)) . '.' . $ext;
+    $abs  = media_file_path($rel);
+    $dir  = dirname($abs);
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true)) {
+        return '';
+    }
+    // 优先重新编码（顺便去掉 EXIF）；GD 不可用时退回原样保存
+    $ok = false;
+    if (function_exists('imagecreatefromstring')) {
+        $img = @imagecreatefromstring((string) file_get_contents((string) $file['tmp_name']));
+        if ($img !== false) {
+            if ($ext === 'jpg') {
+                $ok = @imagejpeg($img, $abs, 88);
+            } elseif ($ext === 'png') {
+                $ok = @imagepng($img, $abs, 6);
+            } elseif ($ext === 'gif') {
+                $ok = @imagegif($img, $abs);
+            } elseif ($ext === 'webp' && function_exists('imagewebp')) {
+                $ok = @imagewebp($img, $abs, 88);
+            }
+        }
+    }
+    if (!$ok) {
+        $ok = @move_uploaded_file((string) $file['tmp_name'], $abs);
+    }
+    return $ok ? $rel : '';
+}
+
+/**
+ * 取一个小游戏最近上传的成绩截图（最多 10 张）。
+ * 表里只有「游戏 / 图片路径 / 时间」三列，没有任何身份信息。
+ */
+/*
+ * 小游戏分类的固定顺序（空分类的游戏归到「其它」）。
+ * 顺序即列表页从上到下的展示顺序。
+ */
+/**
+ * ===== 站内 AI 助手（可选功能，后台开关） =====
+ * 设计原则：密钥只在服务端使用；问题不落库；每个会话有次数上限（存在 session 里，
+ * 不记录 IP），避免被人刷爆你的 API 账单。
+ */
 function comment_author_is_admin(array $comment): bool
 {
     $user = user_row((int) ($comment['user_id'] ?? 0));
     return $user !== null && (string) $user['role'] === 'admin';
+}
+
+function game_categories(): array
+{
+    return ['益智', '棋牌', '动作', '休闲', '其它'];
+}
+
+function game_shots(string $slug, int $limit = 10): array
+{
+    return DB::all(
+        'SELECT image, created_at FROM game_shots WHERE game = ? ORDER BY id DESC LIMIT ' . max(1, $limit),
+        [$slug]
+    );
+}
+
+function ai_setting(string $key, string $default = ''): string
+{
+    return trim((string) setting('ai_' . $key, $default));
+}
+
+function ai_enabled(): bool
+{
+    return ai_setting('enabled') === '1' && ai_setting('key') !== '';
+}
+
+/**
+ * 用站内文章做“粗糙的 RAG”：按关键词在标题/正文里搜，取最近的几条当上下文。
+ * 不引入向量库——这套站内搜索够用，而且不增加依赖。
+ */
+function ai_search_posts(string $question, int $limit = 3): array
+{
+    // 中文一般没有空格：先按标点/空白切，切不出来就按 2 字滑窗取词
+    $words = preg_split('/[\\s,，。！？?；;：:、]+/u', trim($question), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    $words = array_values(array_filter($words, static fn ($w) => mb_strlen((string) $w, 'UTF-8') >= 2));
+    if (count($words) <= 1) {
+        $q = trim($question);
+        $len = mb_strlen($q, 'UTF-8');
+        $words = [];
+        for ($i = 0; $i + 2 <= $len && count($words) < 8; $i += 2) {
+            $words[] = mb_substr($q, $i, 2, 'UTF-8');
+        }
+    }
+    $words = array_slice(array_unique($words), 0, 8);
+    if (!$words) {
+        return [];
+    }
+    $where  = [];
+    $params = [];
+    foreach ($words as $w) {
+        $where[]  = '(title LIKE ? OR content LIKE ?)';
+        $params[] = '%' . $w . '%';
+        $params[] = '%' . $w . '%';
+    }
+    $rows = DB::all(
+        "SELECT id, slug, title, type, template, excerpt, content FROM posts
+         WHERE status = 'publish' AND type IN ('post','page') AND (" . implode(' OR ', $where) . ")
+         ORDER BY created_at DESC LIMIT 60",
+        $params
+    );
+    // 简单相关性：标题命中的权重高，正文命中次数次之
+    $scored = [];
+    foreach ($rows as $row) {
+        $score = 0;
+        $titleHit = false;
+        foreach ($words as $w) {
+            if (mb_stripos((string) $row['title'], $w) !== false) {
+                $score += 5;
+                $titleHit = true;
+            }
+            $score += min(5, (int) substr_count((string) $row['content'], $w));
+        }
+        $scored[] = ['score' => $score, 'title' => $titleHit, 'row' => $row];
+    }
+    usort($scored, static fn ($a, $b) => $b['score'] <=> $a['score']);
+    // 相关性门槛：标题命中，或正文里把关键词反复提到，才算“和本站有关”。
+    // 达不到就返回空，上层据此直接回绝，不调模型、不花 token。
+    $hit = array_values(array_filter($scored, static fn ($x) => $x['title'] || $x['score'] >= 8));
+    if (!$hit) {
+        return [];
+    }
+    return array_map(static fn ($x) => $x['row'], array_slice($hit, 0, max(1, $limit)));
+}
+
+/**
+ * 每天的调用上限：防刷、防误用烧 token。0 表示不限。
+ */
+function ai_daily_limit(): int
+{
+    return max(0, (int) ai_setting('daily_limit', '300'));
+}
+
+function ai_usage_add(string $kind, int $tokens = 0): void
+{
+    $day = date('Y-m-d');
+    try {
+        DB::exec(
+            'INSERT INTO ai_usage (day, kind, calls, tokens) VALUES (?, ?, 1, ?)
+             ON CONFLICT(day, kind) DO UPDATE SET calls = calls + 1, tokens = tokens + ?',
+            [$day, $kind, $tokens, $tokens]
+        );
+    } catch (Throwable $e) {
+        // 记账失败不影响正常回答
+    }
+}
+
+function ai_usage_today(string $kind = 'chat'): array
+{
+    $row = DB::one('SELECT calls, tokens FROM ai_usage WHERE day = ? AND kind = ?', [date('Y-m-d'), $kind]);
+    return ['calls' => (int) ($row['calls'] ?? 0), 'tokens' => (int) ($row['tokens'] ?? 0)];
+}
+
+function ai_usage_over(): bool
+{
+    $limit = ai_daily_limit();
+    if ($limit <= 0) {
+        return false;
+    }
+    return ai_usage_today('chat')['calls'] >= $limit;
+}
+
+/** 相同问题 30 分钟内直接复用答案——重复提问不重复烧 token */
+function ai_cache_get(string $q): ?array
+{
+    if (!setting_bool('ai_cache', true)) {
+        return null;
+    }
+    $row = DB::one('SELECT answer, refs, created_at, ttl FROM ai_cache WHERE qhash = ?', [hash('sha256', ai_cache_key($q))]);
+    $ttl = $row ? max(60, (int) $row['ttl']) : 1800;
+    if (!$row || (time() - (int) $row['created_at']) > $ttl) {
+        return null;
+    }
+    $refs = json_decode((string) $row['refs'], true);
+    return ['answer' => (string) $row['answer'], 'refs' => is_array($refs) ? $refs : [], 'error' => ''];
+}
+
+function ai_cache_set(string $q, string $answer, array $refs, int $ttl = 1800): void
+{
+    if (!setting_bool('ai_cache', true) || $answer === '') {
+        return;
+    }
+    try {
+        DB::exec(
+            'INSERT INTO ai_cache (qhash, answer, refs, created_at, question, ttl) VALUES (?, ?, ?, ?, ?, ?)
+             ON CONFLICT(qhash) DO UPDATE SET answer = excluded.answer, refs = excluded.refs, created_at = excluded.created_at, ttl = excluded.ttl',
+            [hash('sha256', ai_cache_key($q)), $answer, json_encode($refs, JSON_UNESCAPED_UNICODE), time(), mb_substr($q, 0, 200), $ttl]
+        );
+    } catch (Throwable $e) {
+    }
+}
+
+function ai_cache_key(string $q): string
+{
+    return mb_strtolower(trim(preg_replace('/\s+/u', ' ', $q)));
+}
+
+/**
+ * 调 OpenAI 兼容接口。返回文本，失败返回 null（调用方给友好提示）。
+ */
+function ai_chat(array $messages, int $maxTokens = 500): ?string
+{
+    $base  = ai_setting('base', 'https://api.deepseek.com/v1');
+    $model = ai_setting('model', 'deepseek-chat');
+    $key   = ai_setting('key');
+    if ($key === '') {
+        return null;
+    }
+    $timeout = max(5, (int) ai_setting('timeout', '30'));
+    if ($maxTokens <= 0) {
+        $maxTokens = max(120, (int) ai_setting('max_tokens', '600'));
+    }
+    $payload = json_encode([
+        'model'      => $model,
+        'messages'   => $messages,
+        'max_tokens' => $maxTokens,
+        'temperature'=> 0.3,
+    ], JSON_UNESCAPED_UNICODE);
+
+    $ch = curl_init(rtrim($base, '/') . '/chat/completions');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => $payload,
+        CURLOPT_HTTPHEADER     => [
+            'Content-Type: application/json',
+            'Authorization: Bearer ' . $key,
+        ],
+        CURLOPT_TIMEOUT        => $timeout,
+        CURLOPT_CONNECTTIMEOUT => 8,
+    ]);
+    $body = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($body === false || $code >= 400) {
+        error_log('[ai] http ' . $code . ' ' . mb_substr((string) $body, 0, 200));
+        return null;
+    }
+    $json = json_decode((string) $body, true);
+    $text = $json['choices'][0]['message']['content'] ?? null;
+    // 记账：只累计次数和接口回报的 token 数，方便后台看今天花了多少
+    if (is_string($text)) {
+        $used = (int) ($json['usage']['total_tokens'] ?? 0);
+        ai_usage_add('chat', $used);
+    }
+    return is_string($text) ? trim($text) : null;
+}
+
+/**
+ * 组装一次问答：检索站内文章 → 拼上下文 → 问模型 → 返回回答和引用。
+ */
+/**
+ * AI 内容审核：评论和友链申请共用。
+ * $kind = 'comment' | 'link'；返回 ['verdict' => ok|spam|review, 'reason' => 中文短语]。
+ * 只做“初筛”——最终由站长在后台点通过/拒绝，误判不会直接上线。
+ * 调用失败一律返回 ok（宁放过、不误伤正常访客）。
+ */
+function ai_moderate(string $kind, array $data): array
+{
+    $ok = ['verdict' => 'ok', 'reason' => ''];
+    if (!ai_enabled() || !setting_bool('ai_mod_' . $kind, false)) {
+        return $ok;
+    }
+    if ($kind === 'comment') {
+        // 短、没有链接的评论基本不可能有问题，直接放过，不消耗 token
+        $c = trim((string) ($data['content'] ?? ''));
+        if (mb_strlen($c, 'UTF-8') < 30 && !preg_match('#https?://#i', $c)) {
+            return $ok;
+        }
+        if (ai_usage_over()) {
+            return $ok;
+        }
+        $sys = '你是个人博客的评论审核员。判断这条评论是否应该被拦下。'
+            . 'spam=广告、引流、赌博色情、无意义刷屏、纯链接堆砌、明显的机器生成套话；'
+            . 'review=拿不准（攻击性、与文章无关的长篇、可疑但不像广告）；'
+            . 'ok=正常的读者留言（包括简短吐槽、提问、不同意见）。'
+            . '注意：正常的批评、简短的一句“谢谢”都算 ok，不要过度严格。';
+        $user = '作者：' . mb_substr((string) ($data['author'] ?? ''), 0, 40, 'UTF-8')
+            . "\n站点：" . mb_substr((string) ($data['website'] ?? ''), 0, 120, 'UTF-8')
+            . "\n内容：" . mb_substr((string) ($data['content'] ?? ''), 0, 800, 'UTF-8');
+    } else {
+        $sys = '你是个人博客的友链审核员。判断这个友链申请是否适合收录。'
+            . 'spam=广告、SEO 农场、博彩/色情/盗版资源站、空壳站、明显与个人博客无关的商业站点；'
+            . 'review=能打开但内容存疑（长期未更新、内容空、主题不明）；'
+            . 'ok=正常的个人博客/技术站/生活记录站。';
+        $user = '站名：' . mb_substr((string) ($data['name'] ?? ''), 0, 60, 'UTF-8')
+            . "\n网址：" . mb_substr((string) ($data['url'] ?? ''), 0, 200, 'UTF-8')
+            . "\n简介：" . mb_substr((string) ($data['description'] ?? ''), 0, 300, 'UTF-8');
+    }
+    $sys .= '\n只输出一行 JSON，不要解释、不要代码块：{"verdict":"ok","reason":"不超过 20 字的中文理由"}';
+    $txt = ai_chat([
+        ['role' => 'system', 'content' => $sys],
+        ['role' => 'user', 'content' => $user],
+    ], 120);
+    if ($txt === null) {
+        return $ok;
+    }
+    $txt = trim(preg_replace('/^```(?:json)?|```$/m', '', $txt));
+    if (preg_match('/\{.*\}/s', $txt, $m)) {
+        $txt = $m[0];
+    }
+    $j = json_decode($txt, true);
+    if (!is_array($j) || !isset($j['verdict'])) {
+        return $ok;
+    }
+    $verdict = (string) $j['verdict'];
+    if (!in_array($verdict, ['ok', 'spam', 'review'], true)) {
+        $verdict = 'ok';
+    }
+    return ['verdict' => $verdict, 'reason' => mb_substr((string) ($j['reason'] ?? ''), 0, 60, 'UTF-8')];
+}
+
+function ai_answer(string $question): array
+{
+    $question = mb_substr(trim($question), 0, 300, 'UTF-8');
+    if ($question === '') {
+        return ['answer' => '', 'refs' => [], 'error' => '问题不能为空。'];
+    }
+    // 纯符号、单字，不浪费 token
+    if (mb_strlen(preg_replace('/[^\p{L}\p{N}]/u', '', $question), 'UTF-8') < 2) {
+        return ['answer' => '就这么几个字我也猜不出你要问啥，说具体点。', 'refs' => [], 'error' => ''];
+    }
+
+    // 缓存优先：同样的问题不重复调接口
+    $cached = ai_cache_get($question);
+    if ($cached !== null) {
+        return $cached;
+    }
+
+    // 关键：先在站内文章里找相关内容。找不到就本地回绝，一个 token 都不花。
+    $posts = ai_search_posts($question);
+    if (!$posts) {
+        $refusal = '这个站里没写过，我瞎编也没意思。你要是想找站内的东西，换个说法我再翻翻。';
+        ai_cache_set($question, $refusal, [], 86400);   // 24 小时内同类问题不再判断
+        return ['answer' => $refusal, 'refs' => [], 'error' => ''];
+    }
+
+    if (ai_usage_over()) {
+        return ['answer' => '', 'refs' => [], 'error' => '今天的 AI 额度用完了，明天再来问吧。'];
+    }
+
+    // 上下文压到 3 篇 × 300 字，比原来省一半以上
+    $ctx = '';
+    $refs = [];
+    foreach (array_slice($posts, 0, 3) as $i => $row) {
+        $plain = trim(strip_tags((string) ($row['content'] ?: $row['excerpt'])));
+        $plain = mb_substr(preg_replace('/\s+/u', ' ', $plain), 0, 300, 'UTF-8');
+        $ctx .= '【' . ($i + 1) . '】' . $row['title'] . '：' . $plain . "\n";
+        $refs[] = ['title' => (string) $row['title'], 'url' => post_url($row)];
+    }
+    // 人设：就是站长本人在回消息，不是客服也不是 AI。
+    $system = '你就是这个博客的站长本人，用第一人称跟读者闲聊，语气随意、有点懒散，'
+        . '可以带“妈的”“我靠”“说实话”这种口头禅，但别每句都带，别用力过猛。'
+        . '回答两句话以内，最多不超过四句。'
+        . '禁止列 1.2.3.、禁止“总结一下/希望对你有帮助/作为AI”这类腔调，也别用感叹号堆热情。'
+        . '偶尔可以带一句自己的私人看法或碎碎念，像顺手吐槽，不要刻意。'
+        . '如果片段里没有相关内容，就直说“这个我没写过”或者“记不清了”，别硬编。'
+        . "\n" . $ctx;
+
+    $text = ai_chat([
+        ['role' => 'system', 'content' => $system],
+        ['role' => 'user', 'content' => $question],
+    ], 0);
+    if ($text === null) {
+        return ['answer' => '', 'refs' => [], 'error' => 'AI 暂时连不上，稍后再试。'];
+    }
+    ai_cache_set($question, $text, $refs);
+    return ['answer' => $text, 'refs' => $refs, 'error' => ''];
+}
+
+
+/** 取链接的域名（去协议、去 www、小写），用于比对评论者站点 */
+function comment_link_host(string $url): string
+{
+    $url = trim($url);
+    if ($url === '') {
+        return '';
+    }
+    if (!preg_match('#^https?://#i', $url)) {
+        $url = 'https://' . $url;
+    }
+    $host = strtolower((string) (parse_url($url, PHP_URL_HOST) ?: ''));
+    return (string) preg_replace('/^www\./', '', $host);
+}
+
+/** 友链里「好友」分组的域名集合（同一次请求只查一次） */
+function friend_link_hosts(): array
+{
+    static $cache = null;
+    if ($cache !== null) {
+        return $cache;
+    }
+    $cache = [];
+    foreach (DB::all("SELECT name, url FROM links WHERE grp = '好友'") as $row) {
+        $host = comment_link_host((string) $row['url']);
+        if ($host !== '') {
+            $cache['host:' . $host] = (string) $row['name'];
+        }
+    }
+    return $cache;
+}
+
+/** 是不是博主本人（邮箱等于通知邮箱，或登录的是管理员账号） */
+function comment_is_owner(array $comment): bool
+{
+    $mail  = strtolower(trim((string) ($comment['email'] ?? '')));
+    $owner = strtolower(trim((string) setting('notify_email', '')));
+    if ($mail !== '' && $owner !== '' && $mail === $owner) {
+        return true;
+    }
+    return comment_author_is_admin($comment);
+}
+
+/** 是不是互换过友链的好友（评论填的网站域名在好友列表里） */
+function comment_is_friend(array $comment): bool
+{
+    $host = comment_link_host((string) ($comment['url'] ?? ''));
+    return $host !== '' && isset(friend_link_hosts()['host:' . $host]);
 }
 
 function link_groups(): array

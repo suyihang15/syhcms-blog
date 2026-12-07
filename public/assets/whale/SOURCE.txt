@@ -1,0 +1,6 @@
+鲸鱼娘 · dsh-whale-musume
+来源：https://github.com/Sutera-Diffusus/dsh-whale-musume
+Copyright (c) Sutera-Diffusus and contributors · MIT License
+
+本站修改：仅把素材根路径改为 /assets/whale/generated/（原为桌宠宿主内的 /assets/generated/），
+其余代码未改动。许可全文见同目录 LICENSE.txt。

@@ -38,6 +38,24 @@ final class App
             return;
         }
 
+        // 友链申请（前台表单 → 待审队列）
+        if ($path === '/link-request/' && $method === 'POST') {
+            (new Frontend())->linkRequest();
+            return;
+        }
+
+        // 站内 AI 助手（后台可关）
+        if ($path === '/ai/ask/' && $method === 'POST') {
+            (new Frontend())->aiAsk();
+            return;
+        }
+
+        // 小游戏排行榜：匿名、可选上传，见 Frontend::submitGameScore 的说明
+        if ($path === '/game-score/' && $method === 'POST') {
+            (new Frontend())->submitGameScore();
+            return;
+        }
+
         (new Frontend())->dispatch($path, $method);
     }
 

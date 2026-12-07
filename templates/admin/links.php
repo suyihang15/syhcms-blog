@@ -8,6 +8,44 @@ $editId = $edit ? (int) $edit['id'] : 0;
     </div>
 </div>
 
+<?php if (!empty($requests)): ?>
+<div class="admin-panel" style="margin-bottom:18px;">
+    <div class="admin-panel-head">
+        <div><h2>待审友链申请 · <?= count($requests) ?></h2>
+        <p>访客在友链页提交的申请。AI 只做初筛，判为 spam 的也在下面，由你决定。</p></div>
+    </div>
+    <div class="admin-table-wrap">
+    <table class="admin-table">
+        <thead><tr><th>站名</th><th>网址</th><th>简介</th><th>AI 初筛</th><th>操作</th></tr></thead>
+        <tbody>
+        <?php foreach ($requests as $r): ?>
+            <tr>
+                <td><?= e((string) $r['name']) ?></td>
+                <td><a href="<?= e((string) $r['url']) ?>" target="_blank" rel="nofollow noopener"><?= e((string) $r['url']) ?></a></td>
+                <td style="max-width:280px;"><?= e((string) $r['description']) ?></td>
+                <td>
+                    <?php $f = (string) ($r['ai_flag'] ?? ''); ?>
+                    <?php if ($f !== ''): ?><span class="admin-badge" style="background:rgba(220,80,80,.12);color:#c0392b;"><?= e($f) ?></span>
+                    <?php else: ?><span class="admin-muted">—</span><?php endif; ?>
+                </td>
+                <td style="white-space:nowrap;">
+                    <form action="<?= e(admin_url('links/approve-request/')) ?>" method="post" style="display:inline;">
+                        <?= Auth::csrfField() ?><input type="hidden" name="id" value="<?= (int) $r['id'] ?>">
+                        <button class="admin-btn admin-btn-sm" type="submit">通过</button>
+                    </form>
+                    <form action="<?= e(admin_url('links/reject-request/')) ?>" method="post" style="display:inline;">
+                        <?= Auth::csrfField() ?><input type="hidden" name="id" value="<?= (int) $r['id'] ?>">
+                        <button class="admin-btn admin-btn-sm admin-btn-danger" type="submit">拒绝</button>
+                    </form>
+                </td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+    </div>
+</div>
+<?php endif; ?>
+
 <div class="admin-layout-3">
     <div class="admin-panel">
         <div class="admin-panel-head">

@@ -12,6 +12,7 @@ $icons = [
     'posts'     => '<path d="M6 3h8l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/>',
     'pages'     => '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H9l2 2.5h7.5A1.5 1.5 0 0 1 20 8v10.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5Z"/><path d="M8 12h8M8 16h5"/>',
     'comments'  => '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12Z"/><path d="M9 11h6M9 14.5h4"/>',
+    'games'     => '<rect x="2.5" y="7" width="19" height="10.5" rx="4"/><path d="M7 10.5v3.5M5.2 12.2h3.6"/><circle cx="16" cy="11.4" r="1.05"/><circle cx="18.2" cy="13.6" r="1.05"/>',
     'media'     => '<rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5.2-5.2a1.5 1.5 0 0 1 2.1 0L20 20"/>',
     'terms'     => '<path d="M20.6 13.4 12 4.8H4v8l8.6 8.6a2 2 0 0 0 2.8 0l5.2-5.2a2 2 0 0 0 0-2.8Z"/><circle cx="8.5" cy="9.5" r="1.2"/>',
     'menu'      => '<path d="M4 7h16M4 12h16M4 17h10"/>',
@@ -30,6 +31,7 @@ $navGroups = [
         'posts'    => ['文章', admin_url('posts/')],
         'pages'    => ['页面', admin_url('pages/')],
         'media'    => ['媒体库', admin_url('media/')],
+        'games'    => ['小游戏', admin_url('games/')],
         'comments' => ['评论', admin_url('comments/')],
     ],
     '组织' => [
@@ -63,6 +65,8 @@ if (!Auth::can('admin')) {
     <meta name="robots" content="noindex, nofollow">
     <title><?= e($title) ?> - <?= e(site_name()) ?> 后台</title>
     <link rel="stylesheet" href="/assets/admin.css?v=<?= e($cssVer) ?>">
+    <?php $polishVer = is_file(SYH_ROOT . '/public/assets/admin-polish.css') ? (string) filemtime(SYH_ROOT . '/public/assets/admin-polish.css') : '1'; ?>
+    <link rel="stylesheet" href="/assets/admin-polish.css?v=<?= e($polishVer) ?>">
 </head>
 <body class="admin-body">
 <div class="admin-shell">

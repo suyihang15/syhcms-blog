@@ -97,6 +97,16 @@ final class Frontend
             }
         }
 
+        if ($path === '/game/') {
+            $this->gamesIndex();
+            return;
+        }
+
+        if (preg_match('#^/game/([^/]+)/$#', $path, $m)) {
+            $this->gameShow(rawurldecode($m[1]));
+            return;
+        }
+
         if (preg_match('#^/([^/]+)/$#', $path, $m)) {
             $slug = rawurldecode($m[1]);
             $post = DB::one("SELECT * FROM posts WHERE type = 'post' AND status = 'publish' AND slug = ? LIMIT 1", [$slug]);
@@ -350,6 +360,7 @@ final class Frontend
             'page-archive.php'   => 'page-archive',
             'page-guestbook.php' => 'page-guestbook',
             'page-links.php'     => 'page-links',
+            'page-game.php'      => 'page-game',
             default              => 'page',
         };
         $data = [
@@ -519,7 +530,26 @@ final class Frontend
             $status = 'approved';
         }
 
+        // AI 初筛：只做标记/降级，不直接删——站长在后台还能人工改判
+        $aiFlag = '';
+        if (!Auth::can('manage') && ai_enabled() && setting_bool('ai_mod_comment', false)) {
+            $mod = ai_moderate('comment', ['author' => $author, 'website' => $url, 'content' => $content]);
+            if ($mod['verdict'] === 'spam') {
+                $status = 'pending';
+                $aiFlag = 'spam｜' . $mod['reason'];
+            } elseif ($mod['verdict'] === 'review') {
+                $aiFlag = 'review｜' . $mod['reason'];
+            }
+        }
+
+        // 评论配图（可选）：失败不影响评论本身，只是没有图
+        $image = '';
+        if (!empty($_FILES['image']['tmp_name'])) {
+            $image = comment_upload_image($_FILES['image']);
+        }
+
         $id = DB::insert('comments', [
+            'image'      => $image,
             'post_id'    => $postId,
             'parent_id'  => $parent,
             'author'     => $author,
@@ -527,6 +557,7 @@ final class Frontend
             'url'        => $url,
             'content'    => $content,
             'status'     => $status,
+            'ai_flag'    => $aiFlag,
             'created_at' => now(),
             'ip'         => $ip,
             'ua'         => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255),
@@ -556,6 +587,154 @@ final class Frontend
         }
         flash('success', $guestbook ? '留言已提交，审核通过后会公开显示。' : '评论已提交，审核通过后会显示。');
         redirect($back);
+    }
+
+    /**
+     * 小游戏成绩墙：玩家主动传一张成绩截图才会走到这里（不填分数、不填昵称）。
+     *
+     * 隐私原则：
+     *  - 只写 game / image / created_at 三列，不存 IP、UA、昵称、邮箱、会话 ID；
+     *  - 不做按 IP 的限流（那等于间接记录 IP），靠「每个游戏只留最近 10 张」控制大小；
+     *  - 图片用 GD 重编码，顺手去掉 EXIF（含 GPS）。
+     */
+    public function submitGameScore(): void
+    {
+        Auth::verifyCsrf();
+
+        $slug = strtolower(trim((string) ($_POST['game'] ?? '')));
+        $back = '/game/' . rawurlencode($slug) . '/';
+
+        // 蜜罐：正常用户看不见，填了就当机器人
+        if (trim((string) ($_POST['hp'] ?? '')) !== '') {
+            redirect($back);
+        }
+        // 游戏必须真实存在
+        $game = DB::one("SELECT id FROM posts WHERE slug = ? AND template = 'page-game.php' AND status = 'publish'", [$slug]);
+        if (!$game) {
+            flash('error', '没找到这个游戏。');
+            redirect($back);
+        }
+        if (empty($_FILES['shot']['tmp_name'])) {
+            flash('error', '先选一张成绩截图再提交。');
+            redirect($back . '#rank');
+        }
+        $image = comment_upload_image($_FILES['shot']);   // 复用同一套校验 + 去 EXIF + 随机文件名
+        if ($image === '') {
+            flash('error', '图片没上传成功，只支持 jpg/png/gif/webp，且不超过 3MB。');
+            redirect($back . '#rank');
+        }
+
+        DB::insert('game_shots', ['game' => $slug, 'image' => $image, 'created_at' => now()]);
+        // 只保留最近 10 张，更早的直接删（表不会越涨越大）
+        DB::exec(
+            'DELETE FROM game_shots WHERE game = ? AND id NOT IN (
+                SELECT id FROM game_shots WHERE game = ? ORDER BY id DESC LIMIT 10
+            )',
+            [$slug, $slug]
+        );
+        flash('success', '截图已上榜，谢谢分享。');
+        redirect($back . '#rank');
+    }
+
+    /**
+     * 友链申请：POST /link-request/
+     * 校验 → 简单防刷 → AI 初筛（只写进待审表，不直接上线）→ 回原页面提示。
+     * 不保存 IP；只留站名/网址/简介，够站长人工复核用。
+     */
+    public function linkRequest(): void
+    {
+        $back = (string) ($_POST['back'] ?? '');
+        if (!preg_match('#^/[^\s]*$#', $back)) {
+            $back = '/友情链接/';
+        }
+        if (!setting_bool('link_request_open', true)) {
+            flash('error', '暂时不接收友链申请。');
+            redirect($back);
+        }
+        if (!empty($_POST['website_hp'])) {     // 蜜罐：机器人会填
+            redirect($back);
+        }
+        $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+        if (rate_limit('linkreq:' . $ip, 3, 3600)) {
+            flash('error', '提交太频繁，先喝口水。');
+            redirect($back);
+        }
+        $name = trim(strip_tags((string) ($_POST['name'] ?? '')));
+        $url  = trim((string) ($_POST['url'] ?? ''));
+        $desc = trim(strip_tags((string) ($_POST['description'] ?? '')));
+        if ($name === '' || mb_strlen($name, 'UTF-8') > 40) {
+            flash('error', '站点名称必填，40 字以内。');
+            redirect($back);
+        }
+        if (!preg_match('#^https?://[^\s]+$#i', $url) || mb_strlen($url) > 200) {
+            flash('error', '网址要带 http:// 或 https://。');
+            redirect($back);
+        }
+        $host = (string) parse_url($url, PHP_URL_HOST);
+        if ($host === '' || !str_contains($host, '.')) {
+            flash('error', '网址看起来不对。');
+            redirect($back);
+        }
+        // 已经加过同一个站就不重复入队
+        if (DB::val('SELECT COUNT(*) FROM links WHERE url = ?', [$url], 0) || DB::val("SELECT COUNT(*) FROM link_requests WHERE url = ? AND status = 'pending'", [$url], 0)) {
+            flash('success', '这个站已经在列表里 / 已经提交过了，等我处理。');
+            redirect($back);
+        }
+        $mod  = ai_moderate('link', ['name' => $name, 'url' => $url, 'description' => $desc]);
+        $flag = $mod['verdict'] === 'ok' ? '' : $mod['verdict'] . '｜' . $mod['reason'];
+        DB::insert('link_requests', [
+            'name'        => $name,
+            'url'         => $url,
+            'description' => $desc,
+            'status'      => 'pending',
+            'ai_flag'     => $flag,
+            'created_at'  => now(),
+        ]);
+        flash('success', '收到，已进待审列表，我看到会手动过一遍。');
+        redirect($back);
+    }
+
+    /**
+     * 站内 AI 助手接口：POST /ai/ask/，body 为 {"q":"..."}。
+     * 只返回文本和参考文章链接；问题不写库、不记录 IP。
+     * 每个会话每小时 20 次（计数放在 session 里，不落盘）。
+     */
+    public function aiAsk(): void
+    {
+        header('Content-Type: application/json; charset=UTF-8');
+        header('Cache-Control: no-store');
+        if (!ai_enabled()) {
+            echo json_encode(['ok' => false, 'error' => 'AI 助手没开。'], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+        $raw = file_get_contents('php://input') ?: '';
+        $data = json_decode($raw, true);
+        $q = is_array($data) ? (string) ($data['q'] ?? '') : (string) ($_POST['q'] ?? '');
+        $q = trim(strip_tags($q));
+        if ($q === '' || mb_strlen($q, 'UTF-8') > 300) {
+            echo json_encode(['ok' => false, 'error' => '问题太短或太长（最多 300 字）。'], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+        // 会话级限流：不绑定 IP，换个浏览器就又有一份额度，但足够挡脚本刷量
+        $now = time();
+        $bucket = $_SESSION['ai_bucket'] ?? ['start' => $now, 'hits' => 0];
+        if ($now - (int) $bucket['start'] > 3600) {
+            $bucket = ['start' => $now, 'hits' => 0];
+        }
+        if ((int) $bucket['hits'] >= 20) {
+            echo json_encode(['ok' => false, 'error' => '这一小时问得有点多，休息一下再来。'], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+        $bucket['hits'] = (int) $bucket['hits'] + 1;
+        $_SESSION['ai_bucket'] = $bucket;
+
+        $res = ai_answer($q);
+        echo json_encode([
+            'ok'     => $res['error'] === '',
+            'answer' => $res['answer'],
+            'refs'   => $res['refs'],
+            'error'  => $res['error'] ?? '',
+        ], JSON_UNESCAPED_UNICODE);
     }
 
     private function feed(string $type): void
@@ -663,6 +842,39 @@ final class Frontend
             'body_class'  => 'error404',
             'canonical'   => site_url() . '/',
         ]);
+    }
+
+    private function gamesIndex(): void
+    {
+        $games = DB::all(
+            "SELECT * FROM posts WHERE type = 'page' AND status = 'publish' AND template = 'page-game.php'
+             ORDER BY menu_order, id"
+        );
+        // 评论区挂在一个 slug=game 的隐藏页面上，和文章页共用同一套评论组件。
+        $host = DB::one("SELECT * FROM posts WHERE type = 'page' AND slug = 'game' LIMIT 1");
+        $this->renderPage('games', [
+            'title'         => '小游戏',
+            'description'   => '小游戏分区：打开就能玩的 H5 小东西。',
+            'body_class'    => 'archive game-archive',
+            'canonical'     => site_url() . '/game/',
+            'games'         => $games,
+            'comment_post'  => $host,
+            'comments'      => $host ? comments_tree((int) $host['id']) : [],
+            'comment_count' => $host ? comment_count((int) $host['id']) : 0,
+        ]);
+    }
+
+    private function gameShow(string $slug): void
+    {
+        $game = DB::one(
+            "SELECT * FROM posts WHERE type = 'page' AND status = 'publish' AND template = 'page-game.php' AND slug = ? LIMIT 1",
+            [$slug]
+        );
+        if (!$game) {
+            $this->notFound();
+            return;
+        }
+        $this->page($game);
     }
 
     private function renderPage(string $template, array $data, int $status = 200): void

@@ -27,3 +27,6 @@ Thumbs.db
 .vscode/
 *.swp
 *.swo
+
+# 部署时生成的带内容哈希的样式副本
+public/assets/site-????????.css

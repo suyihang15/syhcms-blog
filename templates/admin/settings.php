@@ -79,81 +79,35 @@ $notifyTo = $value('notify_email') !== '' ? $value('notify_email') : Mailer::rec
             </div>
         </div>
 
-        <div class="admin-panel" id="live2d">
-            <div class="admin-panel-head"><div><h2>看板娘</h2><p>前台右下角的 Live2D 形象：选模型、调尺寸、设置她说什么。</p></div></div>
-            <div class="admin-form">
-                <?php
-                $live2dModels    = live2d_models();
-                $live2dSelected  = (string) setting('live2d_model', '');
-                $live2dPreview   = live2d_model_preview();
-                $live2dLabel     = live2d_active_label();
-                $live2dRef       = live2d_model_path();
-                $live2dGreeting  = (string) setting('live2d_greeting', '');
-                $live2dLines     = (string) setting('live2d_lines', '');
-                $live2dLimit     = php_upload_limit();
-                ?>
-                <div class="mascot-admin">
-                    <div class="mascot-admin-preview">
-                        <?php if ($live2dPreview !== ''): ?>
-                        <img src="<?= e($live2dPreview) ?>" alt="当前看板娘预览" loading="lazy" decoding="async">
-                        <?php else: ?>
-                        <span class="mascot-admin-empty">暂无预览</span>
-                        <?php endif; ?>
-                    </div>
-                    <div class="mascot-admin-meta">
-                        <p class="mascot-admin-name">当前模型：<strong><?= e($live2dLabel !== '' ? $live2dLabel : '未安装') ?></strong></p>
-                        <p class="admin-muted admin-small">引用文件：<code><?= e($live2dRef !== '' ? $live2dRef : '无') ?></code></p>
-                        <p class="admin-muted admin-small">预览图是模型自带的方形图标，只作占位；前台加载完成后显示的是完整 Live2D 形象。</p>
-                        <p class="admin-muted admin-small">授权：仅限本站展示，不随站点打包分发；公开页面需保留页脚署名（已自动输出）。</p>
-                    </div>
-                </div>
-                <label class="admin-check">
-                    <input type="checkbox" name="live2d_enabled" value="1"<?= setting_bool('live2d_enabled', true) ? ' checked' : '' ?>>
-                    <span>启用看板娘（关闭后前台不输出容器、不请求模型资源）</span>
-                </label>
-                <div class="admin-form-row">
-                    <label for="live2d_model">使用模型</label>
-                    <select class="admin-select" id="live2d_model" name="live2d_model">
-                        <option value=""<?= $live2dSelected === '' || !isset($live2dModels[$live2dSelected]) ? ' selected' : '' ?>>自动（第一个可用模型）</option>
-                        <?php foreach ($live2dModels as $live2dRel => $live2dName): ?>
-                        <option value="<?= e($live2dRel) ?>"<?= $live2dSelected === $live2dRel ? ' selected' : '' ?>><?= e($live2dName) ?><?= str_contains($live2dRel, '/') ? ' · ' . e($live2dRel) : '' ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                    <span class="hint">上传与删除在页尾「看板娘模型管理」，单个 zip 上限 <?= e(human_bytes($live2dLimit)) ?>。</span>
-                </div>
-                <div class="admin-form-grid-2">
-                    <div class="admin-form-row">
-                        <label>显示尺寸</label>
-                        <p class="admin-muted admin-small" style="margin:0;line-height:1.7;">固定为「中」且不可切换：桌面端约 180px 宽（窄屏约 156px），手机端再缩一档。大档会压住正文和侧栏，已下线。</p>
-                    </div>
-                    <div class="admin-form-row">
-                        <label>显示与交互</label>
-                        <label class="admin-check">
-                            <input type="checkbox" name="live2d_mobile" value="1"<?= setting_bool('live2d_mobile', true) ? ' checked' : '' ?>>
-                            <span>手机端也显示看板娘</span>
-                        </label>
-                        <label class="admin-check">
-                            <input type="checkbox" name="live2d_bubble" value="1"<?= setting_bool('live2d_bubble', true) ? ' checked' : '' ?>>
-                            <span>显示台词气泡</span>
-                        </label>
-                    </div>
-                </div>
-                <div class="admin-form-row">
-                    <label for="live2d_greeting">开场白</label>
-                    <input class="admin-input" type="text" id="live2d_greeting" name="live2d_greeting" maxlength="40"
-                           value="<?= e($live2dGreeting) ?>" placeholder="<?= e(live2d_default_greeting()) ?>">
-                    <span class="hint">首次加载完成后在气泡里说一句，留空使用默认：<?= e(live2d_default_greeting()) ?></span>
-                </div>
-                <div class="admin-form-row">
-                    <label for="live2d_lines">点击台词</label>
-                    <textarea class="admin-input" id="live2d_lines" name="live2d_lines" rows="5"
-                              placeholder="<?= e(implode("\n", live2d_default_lines())) ?>"><?= e($live2dLines) ?></textarea>
-                    <span class="hint">一行一句，最多 8 句、每句 40 字；点击形象时依次轮播（碰到头部会先说“摸头好舒服～”）。留空使用默认台词。</span>
-                </div>
-            </div>
+        <div class="admin-panel" id="whale">
+    <div class="admin-panel-head">
+        <div>
+            <h2>看板娘（鲸鱼娘）</h2>
+            <p>右下角那只蓝头发的鲸鱼娘，MIT 开源（dsh-whale-musume），形象与素材已固定，不需要再上传模型。</p>
         </div>
+    </div>
+    <div class="admin-form">
+        <div class="admin-form-row">
+            <label for="mascot_type">前台显示</label>
+            <select class="admin-select" id="mascot_type" name="mascot_type">
+                <option value="whale"<?= (string) setting('mascot_type', 'whale') === 'whale' ? ' selected' : '' ?>>鲸鱼娘（默认）</option>
+                <option value="live2d"<?= (string) setting('mascot_type', 'whale') === 'live2d' ? ' selected' : '' ?>>Live2D 模型（在下面上传/选择）</option>
+            </select>
+            <span class="hint">两种可以随时切换，模型不会丢。</span>
+        </div>
+        <label class="admin-check">
+            <input type="checkbox" name="whale_enabled" value="1"<?= setting_bool('whale_enabled', true) ? ' checked' : '' ?>>
+            <span>启用鲸鱼娘（关闭后前台不再加载她的素材，省流量）</span>
+        </label>
+        <div class="admin-note">
+            她是素材切换式的形象（呼吸 + 摆动 + 摸头反应），不是 Live2D 骨骼动画；
+            手机端（宽度 ≤768px）自动不显示，避免挡文章。<br>
+            点她旁边的圆形气泡按钮就是和她说话，用的就是下面那块「站内 AI」的配置。
+        </div>
+    </div>
+</div>
 
-        <div class="admin-panel">
+<div class="admin-panel">
             <div class="admin-panel-head"><div><h2>个人资料</h2><p>关于页与首页署名信息。</p></div></div>
             <div class="admin-form">
                 <div class="admin-form-grid-2">
@@ -320,6 +274,118 @@ $notifyTo = $value('notify_email') !== '' ? $value('notify_email') : Mailer::rec
     </div>
 </form>
 
+
+<style>
+.admin-form-group{margin:1.1rem 0 .5rem;padding-bottom:.35rem;border-bottom:1px solid var(--border);
+  font-size:.82rem;font-weight:600;color:var(--text-secondary);letter-spacing:.02em}
+.admin-form-group:first-child{margin-top:0}
+</style>
+<div class="admin-panel" style="margin-top:18px;" id="ai">
+    <div class="admin-panel-head">
+        <div>
+            <h2>站内 AI</h2>
+            <p>右下角的鲸鱼娘助手 + 评论/友链初筛。所有调用都走你自己的 key，密钥只存服务端。</p>
+        </div>
+    </div>
+    <div class="admin-form">
+
+        <h3 class="admin-form-group">连接</h3>
+        <div class="admin-form-row">
+            <label for="ai_base">接口地址</label>
+            <input class="admin-input" type="text" id="ai_base" name="ai_base"
+                   value="<?= e((string) setting('ai_base', 'https://api.deepseek.com/v1')) ?>"
+                   placeholder="https://api.deepseek.com/v1">
+            <span class="hint">任何 OpenAI 兼容的 <code>/chat/completions</code> 接口，填到 <code>/v1</code> 为止。</span>
+        </div>
+        <div class="admin-form-row">
+            <label for="ai_model">模型</label>
+            <input class="admin-input" type="text" id="ai_model" name="ai_model"
+                   value="<?= e((string) setting('ai_model', 'deepseek-chat')) ?>" placeholder="deepseek-chat">
+        </div>
+        <div class="admin-form-row">
+            <label for="ai_key">密钥</label>
+            <input class="admin-input" type="password" id="ai_key" name="ai_key" value="" autocomplete="new-password"
+                   placeholder="<?= (string) setting('ai_key', '') !== '' ? '已设置（留空表示不修改）' : 'sk-...' ?>">
+            <?php if ((string) setting('ai_key', '') !== ''): ?>
+            <label class="admin-check"><input type="checkbox" name="ai_key_clear" value="1"><span>清除已保存的密钥</span></label>
+            <?php endif; ?>
+            <span class="hint">存在站点数据库里，只在服务端调用时读取，不会出现在页面源码。</span>
+        </div>
+        <div class="admin-form-row">
+            <label for="ai_timeout">超时（秒）</label>
+            <input class="admin-input" type="number" min="5" max="120" id="ai_timeout" name="ai_timeout"
+                   value="<?= e((string) setting('ai_timeout', '30')) ?>">
+        </div>
+
+        <h3 class="admin-form-group">用量控制</h3>
+        <label class="admin-check">
+            <input type="checkbox" name="ai_enabled" value="1"<?= setting_bool('ai_enabled', true) ? ' checked' : '' ?>>
+            <span>启用站内 AI 助手（关掉后前台挂件消失、接口直接返回未开启）</span>
+        </label>
+        <label class="admin-check">
+            <input type="checkbox" name="ai_cache" value="1"<?= setting_bool('ai_cache', true) ? ' checked' : '' ?>>
+            <span>相同问题 30 分钟内复用答案（同一句话反复问不重复扣费）</span>
+        </label>
+        <div class="admin-form-row">
+            <label for="ai_daily_limit">每天上限（次）</label>
+            <input class="admin-input" type="number" min="0" max="10000" id="ai_daily_limit" name="ai_daily_limit"
+                   value="<?= e((string) setting('ai_daily_limit', '300')) ?>">
+            <span class="hint">对话接口每天最多调用这么多次，超了自动停到第二天；填 0 表示不限（不建议）。</span>
+        </div>
+        <div class="admin-form-row">
+            <label for="ai_max_tokens">回答长度上限</label>
+            <input class="admin-input" type="number" min="120" max="2000" id="ai_max_tokens" name="ai_max_tokens"
+                   value="<?= e((string) setting('ai_max_tokens', '600')) ?>">
+            <span class="hint">越大越啰嗦也越贵，600 左右够回答一段。</span>
+        </div>
+
+        <h3 class="admin-form-group">审核</h3>
+        <label class="admin-check">
+            <input type="checkbox" name="ai_mod_comment" value="1"<?= setting_bool('ai_mod_comment', true) ? ' checked' : '' ?>>
+            <span>评论初筛：可疑评论自动转待审并标出理由（短评论、没链接的不调接口，省 token）</span>
+        </label>
+        <label class="admin-check">
+            <input type="checkbox" name="ai_mod_link" value="1"<?= setting_bool('ai_mod_link', true) ? ' checked' : '' ?>>
+            <span>友链初筛：申请表提交时先判一遍，结果写在待审列表里</span>
+        </label>
+        <label class="admin-check">
+            <input type="checkbox" name="link_request_open" value="1"<?= setting_bool('link_request_open', true) ? ' checked' : '' ?>>
+            <span>友链页开放「在线提交申请」表单</span>
+        </label>
+        <div class="admin-note">
+            AI 只做初筛和降级，不会删你的东西：评论判为垃圾只是变待审，友链申请一律进待审。
+        </div>
+        <h3 class="admin-form-group">省钱规则（无需配置，已生效）</h3>
+        <div class="admin-note" style="line-height:1.9;">
+            1. 先查站内文章：搜不到相关内容就直接本地回绝，<strong>一次接口都不调</strong>；<br>
+            2. 同一个问题 30 分钟内复用答案，答不了的记 24 小时；<br>
+            3. 上下文只取 3 篇 × 300 字，系统提示固定短句；<br>
+            4. 短于 30 字且没链接的评论不送审；<br>
+            5. 每天达到上限自动停（上面可调）。
+        </div>
+
+        <h3 class="admin-form-group">今天用了多少</h3>
+        <div class="admin-note" style="display:flex;gap:28px;flex-wrap:wrap;">
+            <span>对话：<strong><?= (int) ($aiUsage['calls'] ?? 0) ?></strong> 次，约 <strong><?= number_format((int) ($aiUsage['tokens'] ?? 0)) ?></strong> tokens</span>
+            <span>审核：<strong><?= (int) ($aiUsageMod['calls'] ?? 0) ?></strong> 次，约 <strong><?= number_format((int) ($aiUsageMod['tokens'] ?? 0)) ?></strong> tokens</span>
+            <span style="color:var(--text-muted);">上限 <?= (int) ai_daily_limit() === 0 ? '不限' : (int) ai_daily_limit() . ' 次/天' ?></span>
+        </div>
+
+    </div>
+</div>
+
+<div class="admin-panel" style="margin-top:18px;" id="mail-test-panel">
+    <div class="admin-panel-head">
+        <div><h2>发送测试邮件</h2><p>先保存 SMTP 配置，再向指定邮箱发送测试；结果会显示在下方。</p></div>
+    </div>
+    <form class="mail-test-form" id="mail-test-form" action="<?= e(admin_url('settings/mail-test/')) ?>" method="post">
+        <?= Auth::csrfField() ?>
+        <input class="admin-input" type="email" name="to" value="<?= e($notifyTo) ?>" placeholder="收件邮箱" required>
+        <button class="admin-btn" type="submit">发送测试</button>
+        <span class="mail-test-status" id="mail-test-status" role="status" aria-live="polite"></span>
+    </form>
+</div>
+
 <div class="admin-panel" id="live2d-manage" style="margin-top:18px;">
     <div class="admin-panel-head">
         <div><h2>看板娘模型管理</h2><p>上传 Cubism 3/4 模型压缩包，或删除不再使用的模型目录。</p></div>
@@ -376,16 +442,5 @@ $notifyTo = $value('notify_email') !== '' ? $value('notify_email') : Mailer::rec
     <div class="admin-note">仅识别 Cubism 3/4 的 .model3.json 套装；Cubism 2 的 .model.json 不会被识别。请确认模型授权允许在你的站点使用。</div>
 </div>
 
-<div class="admin-panel" style="margin-top:18px;" id="mail-test-panel">
-    <div class="admin-panel-head">
-        <div><h2>发送测试邮件</h2><p>先保存 SMTP 配置，再向指定邮箱发送测试；结果会显示在下方。</p></div>
-    </div>
-    <form class="mail-test-form" id="mail-test-form" action="<?= e(admin_url('settings/mail-test/')) ?>" method="post">
-        <?= Auth::csrfField() ?>
-        <input class="admin-input" type="email" name="to" value="<?= e($notifyTo) ?>" placeholder="收件邮箱" required>
-        <button class="admin-btn" type="submit">发送测试</button>
-        <span class="mail-test-status" id="mail-test-status" role="status" aria-live="polite"></span>
-    </form>
-</div>
 <?php $settingsJsVer = is_file(SYH_ROOT . '/public/assets/admin-settings.js') ? (string) filemtime(SYH_ROOT . '/public/assets/admin-settings.js') : '1'; ?>
 <script src="/assets/admin-settings.js?v=<?= e($settingsJsVer) ?>"></script>

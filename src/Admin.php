@@ -120,6 +120,9 @@ final class Admin
             case 'media':
                 $this->media($segments, $method);
                 break;
+            case 'games':
+                $this->games($segments, $method);
+                break;
             case 'terms':
                 $this->terms($segments, $method);
                 break;
@@ -537,8 +540,16 @@ final class Admin
                     }
                 }
                 flash('success', '已更新 ' . count($ids) . ' 条评论。');
+            } elseif (in_array($do, ['pin', 'unpin'], true)) {
+                DB::exec("UPDATE comments SET pinned = ? WHERE id IN ($in)", array_merge([$do === 'pin' ? 1 : 0], $ids));
+                flash('success', ($do === 'pin' ? '已置顶 ' : '已取消置顶 ') . count($ids) . ' 条评论。');
             } else {
                 flash('error', '未知操作。');
+            }
+            // 从前台点“置顶”时带上 back，操作完回到那条评论区，不把人甩进后台
+            $backPath = (string) ($_POST['back'] ?? '');
+            if ($backPath !== '' && preg_match('#^/[A-Za-z0-9/_%.-]*$#', $backPath) === 1) {
+                redirect($backPath . '#comments');
             }
             redirect(admin_url('comments/'));
         }
@@ -587,6 +598,227 @@ final class Admin
             'total'          => $total,
             'counts'         => $counts,
         ]);
+    }
+
+    /** 小游戏：上传 / 编辑 / 上下线 / 删除 */
+    private function games(array $segments, string $method): void
+    {
+        $action = $segments[1] ?? '';
+        $base   = SYH_ROOT . '/public/game-assets';
+
+        if ($action === 'delete' && $method === 'POST') {
+            Auth::verifyCsrf();
+            $post = DB::one("SELECT * FROM posts WHERE id = ? AND template = 'page-game.php'", [(int) ($_POST['id'] ?? 0)]);
+            if (!$post) { $this->notFound(); return; }
+            $dir = $base . '/' . $post['slug'];
+            if (is_dir($dir) && str_starts_with(realpath($dir) ?: '', realpath($base) ?: '###')) {
+                $this->removeTree($dir);
+            }
+            DB::exec('DELETE FROM posts WHERE id = ?', [(int) $post['id']]);
+            flash('success', '已删除游戏和它的文件。');
+            redirect(admin_url('games/'));
+        }
+
+        if ($action === 'toggle' && $method === 'POST') {
+            Auth::verifyCsrf();
+            $post = DB::one("SELECT * FROM posts WHERE id = ? AND template = 'page-game.php'", [(int) ($_POST['id'] ?? 0)]);
+            if (!$post) { $this->notFound(); return; }
+            $to = $post['status'] === 'publish' ? 'draft' : 'publish';
+            DB::update('posts', ['status' => $to, 'updated_at' => now()], 'id = ?', [(int) $post['id']]);
+            flash('success', $to === 'publish' ? '已上线。' : '已下线。');
+            redirect(admin_url('games/'));
+        }
+
+        if ($action === 'save' && $method === 'POST') {
+            Auth::verifyCsrf();
+            $id    = (int) ($_POST['id'] ?? 0);
+            $title = trim((string) ($_POST['title'] ?? ''));
+            $slug  = strtolower(trim((string) ($_POST['slug'] ?? '')));
+            $desc  = trim((string) ($_POST['excerpt'] ?? ''));
+            $sort  = (int) ($_POST['menu_order'] ?? 0);
+            if ($title === '') {
+                flash('error', '游戏名称不能为空。');
+                redirect(admin_url('games/'));
+            }
+            $slug = preg_replace('/[^a-z0-9\-]+/', '-', $slug) ?: '';
+            $slug = trim((string) $slug, '-');
+            if ($slug === '') {
+                $slug = 'game-' . substr(md5(uniqid((string) time(), true)), 0, 8);
+            }
+            if (!preg_match('/^[a-z0-9][a-z0-9\-]{1,40}$/', $slug)) {
+                flash('error', 'slug 只能是小写字母、数字、短横线，2-41 位。');
+                redirect(admin_url('games/'));
+            }
+            $clash = DB::one("SELECT id FROM posts WHERE type = 'page' AND slug = ? AND id <> ?", [$slug, $id]);
+            if ($clash) {
+                flash('error', '这个 slug 已被占用，换一个。');
+                redirect(admin_url('games/'));
+            }
+
+            $file = $_FILES['pkg'] ?? null;
+            $hasFile = is_array($file) && (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK;
+            if (!$hasFile && $id === 0) {
+                flash('error', '第一次创建要选一个 zip 或 html 文件。');
+                redirect(admin_url('games/'));
+            }
+
+            $dir = $base . '/' . $slug;
+            if ($hasFile) {
+                if ((int) $file['size'] > 30 * 1024 * 1024) {
+                    flash('error', '包不能超过 30MB。');
+                    redirect(admin_url('games/'));
+                }
+                $err = $this->installGamePackage((string) $file['tmp_name'], (string) $file['name'], $dir);
+                if ($err !== '') {
+                    flash('error', $err);
+                    redirect(admin_url('games/'));
+                }
+            }
+
+            $repo = trim((string) ($_POST['repo_url'] ?? ''));
+            if ($repo !== '' && !preg_match('#^https?://#i', $repo)) {
+                $repo = 'https://' . $repo;
+            }
+            if ($repo !== '' && filter_var($repo, FILTER_VALIDATE_URL) === false) {
+                $repo = '';
+            }
+
+            // 分类（前台 /game/ 列表分组用），只接受白名单里的值
+            $gameCat = trim((string) ($_POST['game_cat'] ?? ''));
+            if (!in_array($gameCat, ['益智', '棋牌', '动作', '休闲'], true)) {
+                $gameCat = '益智';
+            }
+
+            $data = [
+                'type'       => 'page',
+                'status'     => 'publish',
+                'slug'       => $slug,
+                'game_cat'   => $gameCat,
+                'repo_url'   => $repo,
+                'repo_author'  => trim((string) ($_POST['repo_author'] ?? '')),
+                'repo_license' => trim((string) ($_POST['repo_license'] ?? '')),
+                'title'      => $title,
+                'excerpt'    => $desc,
+                'menu_order' => $sort,
+                'template'   => 'page-game.php',
+                'updated_at' => now(),
+            ];
+            if ($id > 0) {
+                DB::update('posts', $data, 'id = ?', [$id]);
+            } else {
+                $data['content']   = '';
+                $data['author_id'] = (int) (Auth::user()['id'] ?? 1);
+                $data['created_at'] = now();
+                DB::insert('posts', $data);
+            }
+            flash('success', '已保存，前台地址 /game/' . $slug . '/');
+            redirect(admin_url('games/'));
+        }
+
+        $editId = (int) ($_GET['edit'] ?? 0);
+        $this->view('games', [
+            'title'          => '小游戏',
+            'currentSection' => 'games',
+            'games'          => DB::all("SELECT * FROM posts WHERE template = 'page-game.php' ORDER BY menu_order, id"),
+            'edit'           => $editId > 0
+                ? DB::one("SELECT * FROM posts WHERE id = ? AND template = 'page-game.php'", [$editId])
+                : null,
+        ]);
+    }
+
+    /** 解压/落盘游戏包；返回空串表示成功，否则返回错误文案 */
+    private function installGamePackage(string $tmp, string $name, string $dir): string
+    {
+        if (!is_uploaded_file($tmp)) {
+            return '无效的上传。';
+        }
+        $lower = strtolower($name);
+        if (!is_dir($dir) && !mkdir($dir, 0755, true)) {
+            return '创建目录失败，检查 public/game-assets 权限。';
+        }
+        $ext = pathinfo($lower, PATHINFO_EXTENSION);
+
+        if ($ext === 'html' || $ext === 'htm') {
+            $raw = (string) file_get_contents($tmp);
+            if (stripos($raw, '<?php') !== false) {
+                return '这个 html 里含 PHP 代码，不允许上传。';
+            }
+            file_put_contents($dir . '/index.html', $raw);
+            return '';
+        }
+        if ($ext !== 'zip') {
+            return '只支持 .zip 或 .html。';
+        }
+        if (!class_exists('ZipArchive')) {
+            return '服务器没装 zip 扩展，先上传单个 html 吧。';
+        }
+        $zip = new ZipArchive();
+        if ($zip->open($tmp) !== true) {
+            return '压缩包打不开，可能不是标准 zip。';
+        }
+        $blocked = '/\.(php|phtml|phar|pht|php[0-9]|cgi|pl|exe|sh)$/i';
+        $entries = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $n = (string) $zip->getNameIndex($i);
+            if ($n === '') { continue; }
+            if (str_contains($n, '..') || str_starts_with($n, '/') || preg_match($blocked, $n)) {
+                $zip->close();
+                return '包里含不允许的文件：' . $n;
+            }
+            $entries[] = $n;
+        }
+        if (!$entries) {
+            $zip->close();
+            return '压缩包是空的。';
+        }
+        // 若整体套了一层目录，就把这层剥掉。
+        $tops = array_unique(array_map(static function (string $n): string {
+            return explode('/', trim($n, '/'))[0];
+        }, $entries));
+        $prefix = '';
+        if (count($tops) === 1) {
+            $only = (string) reset($tops);
+            $hasNestedIndex = in_array($only . '/index.html', $entries, true)
+                || in_array($only . '/index.htm', $entries, true);
+            if ($hasNestedIndex) {
+                $prefix = $only . '/';
+            }
+        }
+        $this->removeTree($dir);
+        mkdir($dir, 0755, true);
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $n = (string) $zip->getNameIndex($i);
+            if ($prefix !== '' && !str_starts_with($n, $prefix)) { continue; }
+            $rel = $prefix !== '' ? substr($n, strlen($prefix)) : $n;
+            if ($rel === '' || str_ends_with($rel, '/')) { continue; }
+            $target = $dir . '/' . $rel;
+            if (!is_dir(dirname($target))) { mkdir(dirname($target), 0755, true); }
+            $fh = $zip->getStream($n);
+            if (!$fh) { continue; }
+            file_put_contents($target, stream_get_contents($fh) ?: '');
+            fclose($fh);
+        }
+        $zip->close();
+        if (!is_file($dir . '/index.html') && !is_file($dir . '/index.htm')) {
+            return '包里没找到 index.html（入口页）。';
+        }
+        if (is_file($dir . '/index.htm') && !is_file($dir . '/index.html')) {
+            rename($dir . '/index.htm', $dir . '/index.html');
+        }
+        return '';
+    }
+
+    private function removeTree(string $dir): void
+    {
+        if (!is_dir($dir)) { return; }
+        $it = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($it as $f) {
+            $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
+        }
+        @rmdir($dir);
     }
 
     private function media(array $segments, string $method): void
@@ -903,6 +1135,29 @@ final class Admin
     private function links(array $segments, string $method): void
     {
         $action = $segments[1] ?? '';
+        // 友链申请（前台提交 → AI 初筛 → 这里人工点通过/拒绝）
+        if ($action === 'approve-request' && $method === 'POST') {
+            Auth::verifyCsrf();
+            $req = DB::one('SELECT * FROM link_requests WHERE id = ?', [(int) ($_POST['id'] ?? 0)]);
+            if ($req) {
+                DB::insert('links', [
+                    'grp'         => '好友',
+                    'name'        => (string) $req['name'],
+                    'url'         => (string) $req['url'],
+                    'description' => (string) $req['description'],
+                    'sort'        => 0,
+                ]);
+                DB::exec("UPDATE link_requests SET status = 'approved' WHERE id = ?", [(int) $req['id']]);
+                flash('success', '已通过并加入友链：' . $req['name']);
+            }
+            redirect(admin_url('links/'));
+        }
+        if ($action === 'reject-request' && $method === 'POST') {
+            Auth::verifyCsrf();
+            DB::exec("UPDATE link_requests SET status = 'rejected' WHERE id = ?", [(int) ($_POST['id'] ?? 0)]);
+            flash('success', '已拒绝该申请。');
+            redirect(admin_url('links/'));
+        }
         if ($action === 'save' && $method === 'POST') {
             Auth::verifyCsrf();
             $id = (int) ($_POST['id'] ?? 0);
@@ -950,6 +1205,7 @@ final class Admin
             'title'          => '友情链接',
             'currentSection' => 'links',
             'rows'           => DB::all('SELECT * FROM links ORDER BY grp, sort, id'),
+            'requests'       => DB::all("SELECT * FROM link_requests WHERE status = 'pending' ORDER BY id DESC LIMIT 30"),
             'edit'           => $edit,
         ]);
     }
@@ -1041,8 +1297,9 @@ final class Admin
             'links_page_intro', 'links_page_apply_title', 'links_page_apply_content', 'links_page_apply_contact', 'links_page_site_intro',
             'icp_record_number', 'icp_record_url', 'psb_record_number', 'psb_record_url',
             'smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user', 'smtp_from', 'smtp_from_name', 'notify_email',
+            'ai_base', 'ai_model', 'ai_daily_limit', 'ai_timeout', 'ai_max_tokens', 'mascot_type',
         ];
-        $bools = ['comment_moderation', 'comment_whitelist', 'require_name_email', 'mail_enabled', 'commenter_notify', 'live2d_enabled', 'live2d_mobile', 'live2d_bubble'];
+        $bools = ['comment_moderation', 'comment_whitelist', 'require_name_email', 'mail_enabled', 'commenter_notify', 'live2d_enabled', 'live2d_mobile', 'live2d_bubble', 'ai_enabled', 'ai_mod_comment', 'ai_mod_link', 'link_request_open', 'ai_cache'];
         if ($method === 'POST') {
             Auth::verifyCsrf();
             foreach ($fields as $key) {
@@ -1117,6 +1374,12 @@ final class Admin
                 set_option($key, isset($_POST[$key]) ? '1' : '0');
             }
             // SMTP 密码：留空表示保持原值；勾选“清除”则清空。
+            // AI 密钥：留空表示保持原值，避免每次保存都要重新粘贴
+            if (isset($_POST['ai_key_clear'])) {
+                set_option('ai_key', '');
+            } elseif (trim((string) ($_POST['ai_key'] ?? '')) !== '') {
+                set_option('ai_key', trim((string) $_POST['ai_key']));
+            }
             if (isset($_POST['smtp_pass_clear'])) {
                 set_option('smtp_pass', '');
             } elseif ((string) ($_POST['smtp_pass'] ?? '') !== '') {
@@ -1135,6 +1398,8 @@ final class Admin
             'currentSection' => 'settings',
             'fields'         => $fields,
             'bools'          => $bools,
+            'aiUsage'        => function_exists('ai_usage_today') ? ai_usage_today('chat') : ['calls' => 0, 'tokens' => 0],
+            'aiUsageMod'     => function_exists('ai_usage_today') ? ai_usage_today('moderation') : ['calls' => 0, 'tokens' => 0],
         ]);
     }
 

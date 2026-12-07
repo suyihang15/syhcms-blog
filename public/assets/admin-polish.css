@@ -1,0 +1,48 @@
+/* ===== 后台排版微调（只加间距，不改结构；原 admin.css 负责主体样式） ===== */
+
+/* 设置页：面板之间留出呼吸感，标题区更紧凑 */
+.admin-page-head { margin-bottom: 20px; }
+.admin-page-head h1, .admin-page-head h2 { font-size: 22px; letter-spacing: -.01em; }
+.admin-page-head p { margin-top: 6px; color: var(--a-muted); line-height: 1.6; }
+
+/* 表单：主标签更醒目，说明文字与控件贴紧一点 */
+.admin-form { gap: 18px; }
+.admin-form-row { gap: 7px; }
+.admin-form-row > label { margin-bottom: 1px; }
+.admin-form-row .hint { margin-top: -1px; }
+.admin-check { line-height: 1.65; }
+.admin-note { line-height: 1.75; }
+.admin-input, .admin-select, .admin-textarea { padding: 10px 12px; }
+.admin-panel .admin-form-group { margin: 22px 0 6px; padding-bottom: 6px; border-bottom: 1px solid var(--a-border); font-size: 13px; color: var(--a-muted); font-weight: 600; }
+.admin-panel .admin-form-group:first-of-type { margin-top: 2px; }
+
+/* 表格：行高放松一点，别挤成一坨 */
+.admin-table th { padding: 11px 14px; font-size: 12.5px; }
+.admin-table td { padding: 12px 14px; }
+
+/* 编辑器：工具条吸顶，正文区更高一点（原来的 max-height 会让人总在小窗口里滚） */
+.syh-editor-toolbar { position: sticky; top: 0; z-index: 6; background: var(--a-panel); }
+.syh-editor-visual { min-height: 520px; max-height: none; padding: 24px 28px; font-size: 16.5px; line-height: 1.85; }
+.syh-editor-source { min-height: 520px !important; padding: 20px 22px !important; line-height: 1.8; }
+.syh-editor-visual blockquote { border-left-color: var(--a-primary); }
+.syh-editor-foot { padding: 8px 14px; }
+
+/* 右侧边栏贴着编辑器，别飘太远 */
+.admin-layout-2 { gap: 20px; }
+@media (min-width: 1180px) { .admin-layout-2 { grid-template-columns: minmax(0, 1fr) 320px; } }
+
+/* 固定链接原来没有样式：input 占满一行，两个「/」各飞一行，看着很散。
+   这里拼成一个整体的输入组。 */
+.admin-permalink{display:flex;align-items:stretch;flex-wrap:nowrap}
+.admin-permalink > span{display:inline-flex;align-items:center;white-space:nowrap;font-size:12.5px;color:var(--a-muted);
+  background:var(--a-tint, #f5f5f7);border:1px solid var(--a-border-strong);padding:0 10px}
+.admin-permalink > span:first-child{border-radius:var(--a-radius-sm) 0 0 var(--a-radius-sm);border-right:0;
+  max-width:340px;overflow:hidden;text-overflow:ellipsis;display:block;line-height:36px}
+.admin-permalink > span:last-child{border-radius:0 var(--a-radius-sm) var(--a-radius-sm) 0;border-left:0}
+.admin-permalink > input{flex:1 1 auto;min-width:0;width:auto;border-radius:0;margin:0}
+.admin-permalink > input:focus{position:relative;z-index:1}
+@media (max-width:700px){
+  .admin-permalink{flex-wrap:wrap}
+  .admin-permalink > span:first-child{border-radius:var(--a-radius-sm);border-right:1px solid var(--a-border-strong);width:100%;margin-bottom:6px}
+  .admin-permalink > input{border-radius:var(--a-radius-sm) 0 0 var(--a-radius-sm);flex:1 1 60%}
+}

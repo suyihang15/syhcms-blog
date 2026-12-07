@@ -95,7 +95,18 @@ $statDays     = intdiv(max(0, time() - site_launch_ts()), 86400);
     }
     ?>
     <script type="application/ld+json"><?= json_encode(count($jsonLd) === 1 ? $jsonLd[0] : $jsonLd, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?></script>
-    <link rel="stylesheet" href="/assets/site.css?v=<?= e($cssVer) ?>">
+    <?php
+    // 静态资源服务器会忽略 ?v= 查询串、只按路径缓存，改完样式老客户端仍拿旧文件；
+    // 所以按内容哈希给样式表改名，内容一变路径就变，缓存自然失效。
+    $cssSrc  = SYH_ROOT . '/public/assets/site.css';
+    $cssName = 'site-' . substr((string) md5_file($cssSrc), 0, 8) . '.css';
+    $cssFile = SYH_ROOT . '/public/assets/' . $cssName;
+    if (!is_file($cssFile)) {
+        @copy($cssSrc, $cssFile);   // 样式一改就生成新哈希副本，老文件留着不影响
+    }
+    $cssHref = is_file($cssFile) ? '/assets/' . $cssName : '/assets/site.css?v=' . $cssVer;
+    ?>
+    <link rel="stylesheet" href="<?= e($cssHref) ?>">
     <?php $reVer = is_file(SYH_ROOT . '/public/assets/site-redesign.css') ? (string) filemtime(SYH_ROOT . '/public/assets/site-redesign.css') : '1'; ?>
     <link rel="stylesheet" href="/assets/site-redesign.css?v=<?= e($reVer) ?>">
     <?php $inlineCss = theme_inline_css(); if ($inlineCss !== ''): ?>
