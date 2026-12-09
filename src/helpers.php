@@ -1352,7 +1352,7 @@ function ai_chat(array $messages, int $maxTokens = 500): ?string
         'model'      => $model,
         'messages'   => $messages,
         'max_tokens' => $maxTokens,
-        'temperature'=> 0.3,
+        'temperature'=> (float) (ai_setting('temperature', '0.6') ?: 0.6),
     ], JSON_UNESCAPED_UNICODE);
 
     $ch = curl_init(rtrim($base, '/') . '/chat/completions');
@@ -1465,9 +1465,12 @@ function ai_answer(string $question): array
         return $cached;
     }
 
+    // 关于“这个站/站长是谁”这类问题，不靠检索，直接按站点事实回答
+    $meta = (bool) preg_match('/站长|博主|作者|up主|是谁|这个站|这站|本站|介绍|关于你|你是谁/iu', $question);
+
     // 关键：先在站内文章里找相关内容。找不到就本地回绝，一个 token 都不花。
     $posts = ai_search_posts($question);
-    if (!$posts) {
+    if (!$posts && !$meta) {
         $refusal = '这个站里没写过，我瞎编也没意思。你要是想找站内的东西，换个说法我再翻翻。';
         ai_cache_set($question, $refusal, [], 86400);   // 24 小时内同类问题不再判断
         return ['answer' => $refusal, 'refs' => [], 'error' => ''];
@@ -1476,6 +1479,9 @@ function ai_answer(string $question): array
     if (ai_usage_over()) {
         return ['answer' => '', 'refs' => [], 'error' => '今天的 AI 额度用完了，明天再来问吧。'];
     }
+    if (!$posts) {
+        $posts = [];
+    }
 
     // 上下文压到 3 篇 × 300 字，比原来省一半以上
     $ctx = '';
@@ -1483,16 +1489,24 @@ function ai_answer(string $question): array
     foreach (array_slice($posts, 0, 3) as $i => $row) {
         $plain = trim(strip_tags((string) ($row['content'] ?: $row['excerpt'])));
         $plain = mb_substr(preg_replace('/\s+/u', ' ', $plain), 0, 300, 'UTF-8');
-        $ctx .= '【' . ($i + 1) . '】' . $row['title'] . '：' . $plain . "\n";
+        $ctx .= '【' . ($i + 1) . '】' . $row['title'] . '（' . post_url($row) . '）：' . $plain . "\n";
         $refs[] = ['title' => (string) $row['title'], 'url' => post_url($row)];
     }
-    // 人设：就是站长本人在回消息，不是客服也不是 AI。
-    $system = '你就是这个博客的站长本人，用第一人称跟读者闲聊，语气随意、有点懒散，'
-        . '可以带“妈的”“我靠”“说实话”这种口头禅，但别每句都带，别用力过猛。'
-        . '回答两句话以内，最多不超过四句。'
-        . '禁止列 1.2.3.、禁止“总结一下/希望对你有帮助/作为AI”这类腔调，也别用感叹号堆热情。'
-        . '偶尔可以带一句自己的私人看法或碎碎念，像顺手吐槽，不要刻意。'
-        . '如果片段里没有相关内容，就直说“这个我没写过”或者“记不清了”，别硬编。'
+    // 人设与事实：站名、博主是谁，都由后台可改；默认让助手知道自己是谁、主人是谁
+    $siteName = site_name();
+    $owner    = trim((string) ai_setting('owner', '苏（suyihang15）'));
+    $persona  = trim((string) ai_setting('persona', ''));
+    if ($persona === '') {
+        $persona = '说话像个真人：口语、短句、偶尔带一句“说实话/我靠”，别用客服腔，'
+            . '不要列 1.2.3.、不要“总结一下/希望对你有帮助”，也不要堆感叹号。';
+    }
+    $siteUrl = rtrim(site_url(), '/');
+    $system = '你在「' . $siteName . '」这个个人博客里当站内助手，站点地址 ' . $siteUrl . '。'
+        . '这个博客的主人是' . $owner . '，别人问起站长、博主、作者是谁，就照这个回答，别说不认识。'
+        . '你能看到下面这些站内文章片段，回答时就基于它们；要提到某篇文章，直接用 Markdown 链接写出标题和地址，'
+        . '格式像 [文章标题](https://完整地址)，我会在页面上把它渲染成可点的链接。'
+        . '片段里没有的，就直说没写过，别编。'
+        . "\n" . $persona
         . "\n" . $ctx;
 
     $text = ai_chat([
@@ -1502,6 +1516,22 @@ function ai_answer(string $question): array
     if ($text === null) {
         return ['answer' => '', 'refs' => [], 'error' => 'AI 暂时连不上，稍后再试。'];
     }
+    // 模型有时会编出不存在的地址，这里把不在参考列表里的链接降级成纯文字
+    $allowed = [];
+    foreach ($refs as $r) {
+        $allowed[$r['url']] = true;
+    }
+    $text = preg_replace_callback(
+        '/\[([^\]]{1,80})\]\((https?:\/\/[^\s)]+)\)/u',
+        static function ($m) use ($allowed) {
+            $url = $m[2];
+            if (isset($allowed[$url])) {
+                return $m[0];
+            }
+            return $m[1];
+        },
+        $text
+    );
     ai_cache_set($question, $text, $refs);
     return ['answer' => $text, 'refs' => $refs, 'error' => ''];
 }

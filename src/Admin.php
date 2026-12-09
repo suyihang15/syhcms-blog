@@ -1298,8 +1298,9 @@ final class Admin
             'icp_record_number', 'icp_record_url', 'psb_record_number', 'psb_record_url',
             'smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user', 'smtp_from', 'smtp_from_name', 'notify_email',
             'ai_base', 'ai_model', 'ai_daily_limit', 'ai_timeout', 'ai_max_tokens', 'mascot_type',
+            'ai_name', 'ai_owner', 'ai_persona', 'ai_greeting', 'ai_chips', 'ai_temperature',
         ];
-        $bools = ['comment_moderation', 'comment_whitelist', 'require_name_email', 'mail_enabled', 'commenter_notify', 'live2d_enabled', 'live2d_mobile', 'live2d_bubble', 'ai_enabled', 'ai_mod_comment', 'ai_mod_link', 'link_request_open', 'ai_cache'];
+        $bools = ['comment_moderation', 'comment_whitelist', 'require_name_email', 'mail_enabled', 'commenter_notify', 'live2d_enabled', 'live2d_mobile', 'live2d_bubble', 'ai_enabled', 'ai_mod_comment', 'ai_mod_link', 'link_request_open', 'ai_cache', 'ai_show_refs'];
         if ($method === 'POST') {
             Auth::verifyCsrf();
             foreach ($fields as $key) {
