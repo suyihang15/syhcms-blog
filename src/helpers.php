@@ -1493,7 +1493,8 @@ function ai_answer(string $question): array
     }
     // 人设与事实：站名、博主是谁，都由后台可改；默认让助手知道自己是谁、主人是谁
     $siteName = site_name();
-    $owner    = trim((string) ai_setting('owner', '苏（suyihang15）'));
+    $owner    = trim((string) ai_setting('owner', ''));
+    if ($owner === '') { $owner = site_name() . ' 的站长'; }
     $persona  = trim((string) ai_setting('persona', ''));
     if ($persona === '') {
         $persona = '说话像个真人：口语、短句、偶尔带一句“说实话/我靠”，别用客服腔，'
