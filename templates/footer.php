@@ -231,26 +231,29 @@ document.addEventListener('click', function (e) {
   transition:var(--transition);box-shadow:var(--shadow-sm)}
 #ai-fab:hover::after{opacity:1;transform:translateY(-50%) translateX(0)}
 
-#ai-panel{position:fixed;right:14px;bottom:224px;z-index:901;width:min(92vw,320px);height:min(56vh,420px);
+#ai-panel{position:fixed;right:14px;bottom:224px;z-index:901;width:min(92vw,382px);height:min(56vh,420px);
   display:flex;flex-direction:column;background:var(--bg-card-solid, #fff);border:1px solid var(--border);
-  border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-lg);
+  border-radius:20px 20px 6px 20px;overflow:visible;box-shadow:var(--shadow-lg);
   opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .25s cubic-bezier(.4,0,.2,1),transform .25s cubic-bezier(.4,0,.2,1)}
 #ai-panel[data-open="1"]{opacity:1;transform:none;pointer-events:auto}
 /* 右下角收窄，像从她那边说出来的气泡 */
-#ai-panel{border-bottom-right-radius:6px}
+/* 尾巴：指向她的头顶，像个真正在说话的对话框 */
+#ai-panel::after{content:"";position:absolute;right:34px;bottom:-7px;width:13px;height:13px;
+  background:var(--bg-card-solid,#fff);border-right:1px solid var(--border);border-bottom:1px solid var(--border);
+  transform:rotate(45deg);border-radius:0 0 3px 0}
 
 
-.ai-head{display:flex;align-items:center;gap:.55rem;padding:.7rem 1rem;border-bottom:1px solid var(--border)}
-.ai-avatar{width:28px;height:28px;border-radius:50%;object-fit:cover;background:var(--bg-secondary)}
+.ai-head{display:flex;align-items:center;gap:.45rem;padding:.55rem .8rem .1rem}
+.ai-avatar{width:22px;height:22px;border-radius:50%;object-fit:cover;background:var(--bg-secondary)}
 .ai-id{flex:1;display:flex;align-items:baseline;gap:.5rem;min-width:0}
-.ai-id b{font-size:.9rem;font-weight:600;color:var(--text)}
-.ai-id span{font-size:.74rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ai-id b{font-size:.82rem;font-weight:600;color:var(--text)}
+.ai-id span{font-size:.7rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ai-icobtn{border:0;background:transparent;color:var(--text-muted);cursor:pointer;padding:.3rem;border-radius:var(--radius-xs);
   display:inline-flex;transition:var(--transition)}
 .ai-icobtn:hover{background:var(--bg-secondary);color:var(--text)}
 .ai-icobtn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
-.ai-log{flex:1;overflow-y:auto;padding:1.05rem 1.05rem .5rem;display:flex;flex-direction:column;gap:.8rem}
+.ai-log{flex:1;overflow-y:auto;padding:.55rem .9rem .4rem;display:flex;flex-direction:column;gap:.8rem}
 .ai-log::-webkit-scrollbar{width:6px}
 .ai-log::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
 .ai-row{display:flex;gap:.55rem;align-items:flex-start}
@@ -314,7 +317,7 @@ body.page-template-page-game #ai-panel { display: none !important; }
 /* 手机：同一个气泡，贴边显示；鲸鱼娘缩小到右下角 */
 @media (max-width: 768px){
   #ai-fab{right:118px;bottom:26px;width:36px;height:36px}
-  #ai-panel{right:10px;left:auto;bottom:186px;width:min(94vw,340px);height:min(64vh,460px);border-radius:16px}
+  #ai-panel{right:10px;left:auto;bottom:186px;width:min(94vw,350px);height:min(66vh,470px);border-radius:16px}
   [data-dsh-whale-root]{transform:scale(.82);transform-origin:100% 100%}
 }
 </style>
@@ -326,7 +329,7 @@ body.page-template-page-game #ai-panel { display: none !important; }
 <div id="ai-panel" role="dialog" aria-label="站内 AI 助手" data-open="0">
   <div class="ai-head">
     <img class="ai-avatar" src="/assets/whale/generated/dsh-whale-state-idle-cute.webp" alt="">
-    <div class="ai-id"><b>鲸鱼娘</b><span>在听</span></div>
+    <div class="ai-id"><b><?= e(function_exists("ai_setting") ? (ai_setting("name", "鲸鱼娘") ?: "鲸鱼娘") : "鲸鱼娘") ?></b><span>在听</span></div>
     <button type="button" class="ai-icobtn" id="ai-clear" aria-label="清空对话" title="清空对话">
       <svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
     </button>
@@ -356,6 +359,11 @@ body.page-template-page-game #ai-panel { display: none !important; }
       input = document.getElementById('ai-input'),
       send  = document.getElementById('ai-send'),
       avatar = '/assets/whale/generated/dsh-whale-state-idle-cute.webp',
+      cfg = <?= json_encode([
+          'greeting' => (string) (ai_setting('greeting', '') ?: '来了。想找什么直接问，站里写过的我基本都记得。'),
+          'chips'    => array_values(array_filter(array_map('trim', preg_split('/\r?\n/', (string) (ai_setting('chips', '') ?: "站里有哪些小游戏\n这站怎么备份的\n博主是谁"))))),
+          'refs'     => setting_bool('ai_show_refs', true),
+      ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>,
       busy = false, greeted = false;
 
   function scroll() { log.scrollTop = log.scrollHeight; }
@@ -378,7 +386,25 @@ body.page-template-page-game #ai-panel { display: none !important; }
 
   function say(text, role) {
     var b = row(role);
-    b.textContent = text;
+    if (role === 'bot') {
+      // 只认 [标题](http...) 这种写法，且必须是本站地址，别的一律当纯文本
+      var re = /\[([^\]]{1,60})\]\((https?:\/\/[^\s)]+)\)/g, last = 0, m;
+      while ((m = re.exec(text)) !== null) {
+        if (m.index > last) b.appendChild(document.createTextNode(text.slice(last, m.index)));
+        var ok = m[2].indexOf(location.origin) === 0;
+        if (ok) {
+          var a = document.createElement('a');
+          a.href = m[2]; a.textContent = m[1];
+          b.appendChild(a);
+        } else {
+          b.appendChild(document.createTextNode(m[1]));
+        }
+        last = m.index + m[0].length;
+      }
+      if (last < text.length) b.appendChild(document.createTextNode(text.slice(last)));
+    } else {
+      b.textContent = text;
+    }
     scroll();
     return b;
   }
@@ -404,13 +430,13 @@ body.page-template-page-game #ai-panel { display: none !important; }
   function greeting() {
     if (greeted) return;
     greeted = true;
-    say('来了。想找什么直接问，站里写过的我基本都记得。', 'bot');
+    say(cfg.greeting, 'bot');
     var chips = document.createElement('div');
     chips.className = 'ai-chips';
-    [['站里有哪些小游戏', '站里有哪些小游戏'], ['这站怎么备份的', '这站怎么备份的'], ['博主是谁', '博主是谁']].forEach(function (c) {
+    (cfg.chips || []).forEach(function (q) {
       var btn = document.createElement('button');
-      btn.type = 'button'; btn.textContent = c[0];
-      btn.addEventListener('click', function () { ask(c[1]); });
+      btn.type = 'button'; btn.textContent = q;
+      btn.addEventListener('click', function () { ask(q); });
       chips.appendChild(btn);
     });
     log.appendChild(chips);

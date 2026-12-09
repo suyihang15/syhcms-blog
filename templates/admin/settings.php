@@ -268,18 +268,7 @@ $notifyTo = $value('notify_email') !== '' ? $value('notify_email') : Mailer::rec
         </div>
     </div>
 
-    <div class="admin-savebar">
-        <button class="admin-btn admin-btn-primary" type="submit">保存设置</button>
-        <span class="admin-small admin-muted">修改站点地址后请确认域名与证书配置。</span>
-    </div>
-</form>
 
-
-<style>
-.admin-form-group{margin:1.1rem 0 .5rem;padding-bottom:.35rem;border-bottom:1px solid var(--border);
-  font-size:.82rem;font-weight:600;color:var(--text-secondary);letter-spacing:.02em}
-.admin-form-group:first-child{margin-top:0}
-</style>
 <div class="admin-panel" style="margin-top:18px;" id="ai">
     <div class="admin-panel-head">
         <div>
@@ -288,6 +277,37 @@ $notifyTo = $value('notify_email') !== '' ? $value('notify_email') : Mailer::rec
         </div>
     </div>
     <div class="admin-form">
+
+        <h3 class="admin-form-group">人设</h3>
+        <div class="admin-form-row">
+            <label for="ai_name">助手名字</label>
+            <input class="admin-input" type="text" id="ai_name" name="ai_name"
+                   value="<?= e((string) setting('ai_name', '鲸鱼娘')) ?>" placeholder="鲸鱼娘">
+            <span class="hint">显示在聊天气泡标题上。</span>
+        </div>
+        <div class="admin-form-row">
+            <label for="ai_owner">站主称呼</label>
+            <input class="admin-input" type="text" id="ai_owner" name="ai_owner"
+                   value="<?= e((string) setting('ai_owner', '苏（suyihang15）') ) ?>" placeholder="苏（suyihang15）">
+            <span class="hint">别人问“站长是谁”时，她照着这个答。</span>
+        </div>
+        <div class="admin-form-row">
+            <label for="ai_persona">口吻</label>
+            <textarea class="admin-textarea" id="ai_persona" name="ai_persona" rows="4"
+                      placeholder="留空用默认：口语、短句、像真人，不要客服腔"><?= e((string) setting('ai_persona', '')) ?></textarea>
+            <span class="hint">想让她更皮、更正经、或换种说话方式，都写这儿。</span>
+        </div>
+        <div class="admin-form-row">
+            <label for="ai_greeting">开场白</label>
+            <textarea class="admin-textarea" id="ai_greeting" name="ai_greeting" rows="2"
+                      placeholder="来了。想找什么直接问，站里写过的我基本都记得。"><?= e((string) setting('ai_greeting', '')) ?></textarea>
+        </div>
+        <div class="admin-form-row">
+            <label for="ai_chips">推荐问题</label>
+            <textarea class="admin-textarea" id="ai_chips" name="ai_chips" rows="3"
+                      placeholder="一行一个，留空用默认"><?= e((string) setting('ai_chips', '')) ?></textarea>
+            <span class="hint">访客打开时显示的快捷按钮，点一下就发出去。</span>
+        </div>
 
         <h3 class="admin-form-group">连接</h3>
         <div class="admin-form-row">
@@ -333,6 +353,16 @@ $notifyTo = $value('notify_email') !== '' ? $value('notify_email') : Mailer::rec
             <span class="hint">对话接口每天最多调用这么多次，超了自动停到第二天；填 0 表示不限（不建议）。</span>
         </div>
         <div class="admin-form-row">
+            <label for="ai_temperature">发散程度</label>
+            <input class="admin-input" type="number" step="0.1" min="0" max="1.5" id="ai_temperature" name="ai_temperature"
+                   value="<?= e((string) setting('ai_temperature', '0.6')) ?>">
+            <span class="hint">0 最稳，1.0 以上容易说嗨。默认 0.6。</span>
+        </div>
+        <label class="admin-check">
+            <input type="checkbox" name="ai_show_refs" value="1"<?= setting_bool('ai_show_refs', true) ? ' checked' : '' ?>>
+            <span>回答下面显示参考文章</span>
+        </label>
+        <div class="admin-form-row">
             <label for="ai_max_tokens">回答长度上限</label>
             <input class="admin-input" type="number" min="120" max="2000" id="ai_max_tokens" name="ai_max_tokens"
                    value="<?= e((string) setting('ai_max_tokens', '600')) ?>">
@@ -355,14 +385,7 @@ $notifyTo = $value('notify_email') !== '' ? $value('notify_email') : Mailer::rec
         <div class="admin-note">
             AI 只做初筛和降级，不会删你的东西：评论判为垃圾只是变待审，友链申请一律进待审。
         </div>
-        <h3 class="admin-form-group">省钱规则（无需配置，已生效）</h3>
-        <div class="admin-note" style="line-height:1.9;">
-            1. 先查站内文章：搜不到相关内容就直接本地回绝，<strong>一次接口都不调</strong>；<br>
-            2. 同一个问题 30 分钟内复用答案，答不了的记 24 小时；<br>
-            3. 上下文只取 3 篇 × 300 字，系统提示固定短句；<br>
-            4. 短于 30 字且没链接的评论不送审；<br>
-            5. 每天达到上限自动停（上面可调）。
-        </div>
+        
 
         <h3 class="admin-form-group">今天用了多少</h3>
         <div class="admin-note" style="display:flex;gap:28px;flex-wrap:wrap;">
@@ -373,6 +396,19 @@ $notifyTo = $value('notify_email') !== '' ? $value('notify_email') : Mailer::rec
 
     </div>
 </div>
+
+    <div class="admin-savebar">
+        <button class="admin-btn admin-btn-primary" type="submit">保存设置</button>
+        <span class="admin-small admin-muted">修改站点地址后请确认域名与证书配置。</span>
+    </div>
+</form>
+
+
+<style>
+.admin-form-group{margin:1.1rem 0 .5rem;padding-bottom:.35rem;border-bottom:1px solid var(--border);
+  font-size:.82rem;font-weight:600;color:var(--text-secondary);letter-spacing:.02em}
+.admin-form-group:first-child{margin-top:0}
+</style>
 
 <div class="admin-panel" style="margin-top:18px;" id="mail-test-panel">
     <div class="admin-panel-head">
