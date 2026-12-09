@@ -1369,7 +1369,6 @@ function ai_chat(array $messages, int $maxTokens = 500): ?string
     ]);
     $body = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
     if ($body === false || $code >= 400) {
         error_log('[ai] http ' . $code . ' ' . mb_substr((string) $body, 0, 200));
         return null;
