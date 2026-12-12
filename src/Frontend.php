@@ -146,7 +146,7 @@ final class Frontend
         }
         $offset = ($paged - 1) * $this->perPage;
         $posts  = DB::all(
-            "SELECT * FROM posts WHERE type = 'post' AND status = 'publish' ORDER BY sticky DESC, created_at DESC, id DESC LIMIT ? OFFSET ?",
+            "SELECT * FROM posts WHERE type = 'post' AND status = 'publish' ORDER BY sticky DESC, updated_at DESC, id DESC LIMIT ? OFFSET ?",
             [$this->perPage, $offset]
         );
         $this->renderPage('home', [
@@ -178,7 +178,7 @@ final class Frontend
         $posts  = DB::all(
             "SELECT p.* FROM posts p JOIN post_terms pt ON pt.post_id = p.id
              WHERE pt.term_id = ? AND p.type = 'post' AND p.status = 'publish'
-             ORDER BY p.created_at DESC, p.id DESC LIMIT ? OFFSET ?",
+             ORDER BY p.updated_at DESC, p.id DESC LIMIT ? OFFSET ?",
             [(int) $term['id'], $this->perPage, $offset]
         );
         $isTag = $taxonomy === 'post_tag';
@@ -217,7 +217,7 @@ final class Frontend
         $paged  = max(1, min($paged, $pages));
         $offset = ($paged - 1) * $this->perPage;
         $posts  = DB::all(
-            "SELECT * FROM posts WHERE type = 'post' AND status = 'publish' AND author_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+            "SELECT * FROM posts WHERE type = 'post' AND status = 'publish' AND author_id = ? ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?",
             [(int) $user['id'], $this->perPage, $offset]
         );
         $name = $user['display_name'] !== '' ? $user['display_name'] : $user['login'];
@@ -250,7 +250,7 @@ final class Frontend
         $paged  = max(1, min($paged, $pages));
         $offset = ($paged - 1) * $this->perPage;
         $posts  = DB::all(
-            "SELECT * FROM posts WHERE type = 'post' AND status = 'publish' AND created_at LIKE ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+            "SELECT * FROM posts WHERE type = 'post' AND status = 'publish' AND created_at LIKE ? ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?",
             [$like . '%', $this->perPage, $offset]
         );
         $label = (int) $year . ' 年' . ($month !== '' ? ' ' . (int) $month . ' 月' : '') . ($day !== '' ? ' ' . (int) $day . ' 日' : '');
@@ -286,7 +286,7 @@ final class Frontend
             $paged  = max(1, min($paged, $pages));
             $offset = ($paged - 1) * $this->perPage;
             $posts  = DB::all(
-                "SELECT * FROM posts WHERE status = 'publish' AND type IN ('post','page') AND (title LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\' OR excerpt LIKE ? ESCAPE '\\') ORDER BY created_at DESC LIMIT ? OFFSET ?",
+                "SELECT * FROM posts WHERE status = 'publish' AND type IN ('post','page') AND (title LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\' OR excerpt LIKE ? ESCAPE '\\') ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?",
                 [$needle, $needle, $needle, $this->perPage, $offset]
             );
         }
@@ -740,7 +740,7 @@ final class Frontend
 
     private function feed(string $type): void
     {
-        $posts = DB::all("SELECT * FROM posts WHERE type = 'post' AND status = 'publish' ORDER BY created_at DESC LIMIT 20");
+        $posts = DB::all("SELECT * FROM posts WHERE type = 'post' AND status = 'publish' ORDER BY updated_at DESC, id DESC LIMIT 20");
         $self  = site_url();
         $updated = $posts ? date(DATE_RSS, strtotime($posts[0]['updated_at']) ?: time()) : date(DATE_RSS);
         header('Content-Type: ' . ($type === 'atom' ? 'application/atom+xml' : 'application/rss+xml') . '; charset=utf-8');
