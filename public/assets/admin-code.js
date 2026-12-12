@@ -1,3 +1,4 @@
+/* 后台源码编辑器的行号、搜索和快捷键交互。 */
 (function () {
     var area = document.getElementById('code-area');
     if (!area) return;

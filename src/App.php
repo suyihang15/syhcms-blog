@@ -1,4 +1,5 @@
 <?php
+// 接收请求，并分发到前台、后台或接口处理逻辑。
 declare(strict_types=1);
 
 final class App

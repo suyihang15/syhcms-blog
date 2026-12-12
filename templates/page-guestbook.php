@@ -1,4 +1,5 @@
 <?php
+// 留言板页面：展示内容并提供留言入口。
 /** @var array $page */
 require SYH_ROOT . '/templates/header.php';
 ?>

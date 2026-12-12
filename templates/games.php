@@ -1,4 +1,5 @@
 <?php
+// 展示站点里的小游戏列表。
 /** @var array $games */
 require SYH_ROOT . '/templates/header.php';
 $total = count($games ?? []);

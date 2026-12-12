@@ -1,4 +1,5 @@
 <?php
+// 前台页面底部：友链、备案信息和脚本等公共内容。
 $syh      = $GLOBALS['syh_page'] ?? [];
 $siteName = site_name();
 $groups   = link_groups();

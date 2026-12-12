@@ -1,4 +1,5 @@
 <?php
+// 单篇文章详情页，包含上下篇导航、相关文章和评论。
 /** @var array $post */
 require SYH_ROOT . '/templates/header.php';
 $cats = $cats ?? [];

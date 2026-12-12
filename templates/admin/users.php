@@ -1,4 +1,5 @@
 <?php
+// 后台用户列表、角色管理和账号编辑表单。
 $roleLabels = ['admin' => '管理员', 'editor' => '编辑', 'author' => '作者', 'subscriber' => '订阅者'];
 $selfId     = (int) (Auth::user()['id'] ?? 0);
 $isEdit     = is_array($edit ?? null);

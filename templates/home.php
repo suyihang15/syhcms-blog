@@ -1,4 +1,7 @@
-<?php require SYH_ROOT . '/templates/header.php'; ?>
+<?php
+// 首页文章列表与分页。
+require SYH_ROOT . '/templates/header.php';
+?>
 <?php $homeTotal = (int) DB::val("SELECT COUNT(*) FROM posts WHERE type = 'post' AND status = 'publish'", [], 0); ?>
 <main class="site-main" id="content">
     <div class="content-area-full">

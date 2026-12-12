@@ -1,4 +1,5 @@
 <?php
+// 后台小游戏管理：查看、新增和编辑游戏条目。
 /** @var array $games */
 $editId = isset($edit) && $edit ? (int) $edit['id'] : 0;
 ?>

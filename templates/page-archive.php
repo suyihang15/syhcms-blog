@@ -1,4 +1,5 @@
 <?php
+// 按年份和月份整理展示文章归档。
 /** @var array $page */
 /** @var array $archive_groups */
 /** @var int $archive_total */

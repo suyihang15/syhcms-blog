@@ -1,4 +1,5 @@
 <?php
+// 后台文章或独立页面列表及筛选界面。
 $base = $type === 'page' ? 'pages' : 'posts';
 $statusOptions = ['' => '全部状态', 'publish' => '已发布', 'draft' => '草稿', 'pending' => '待审核', 'private' => '私密'];
 ?>

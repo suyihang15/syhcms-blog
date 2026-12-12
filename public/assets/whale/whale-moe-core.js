@@ -1,4 +1,5 @@
-/* whale-moe-core v1 — pure, DOM-free state machine for the DSH whale-moe theme. */
+/* 鲸鱼娘看板娘的状态管理逻辑，不直接操作页面 DOM。
+   whale-moe-core v1 — pure, DOM-free state machine for the DSH whale-moe theme. */
 (function (root, factory) {
   "use strict";
   var api = factory();

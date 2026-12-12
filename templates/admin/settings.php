@@ -1,4 +1,5 @@
 <?php
+// 后台站点设置表单：常规信息、邮件和其他选项。
 $value = static fn (string $key): string => (string) setting($key, '');
 
 $text = static function (string $key, string $label, string $hint = '', string $type = 'text', string $placeholder = ''): void {

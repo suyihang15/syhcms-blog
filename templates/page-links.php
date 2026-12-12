@@ -1,4 +1,5 @@
 <?php
+// 友情链接页面，也展示友链 RSS 的最新文章。
 /** @var array $page */
 /** @var array $link_groups */
 $feedUrls = [];

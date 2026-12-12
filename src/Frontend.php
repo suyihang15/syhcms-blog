@@ -1,4 +1,5 @@
 <?php
+// 处理首页、文章、搜索、归档、RSS 和评论等前台逻辑。
 declare(strict_types=1);
 
 final class Frontend

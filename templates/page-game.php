@@ -1,4 +1,5 @@
 <?php
+// 普通页面中的小游戏入口与游戏资源。
 /** @var array $page */
 require SYH_ROOT . '/templates/header.php';
 $slug      = (string) ($page['slug'] ?? '');

@@ -1,4 +1,5 @@
 <?php
+// 前台公共页头：标题、导航、样式和页面元信息。
 $syh        = $GLOBALS['syh_page'] ?? [];
 $siteName   = site_name();
 $siteDesc   = site_description();

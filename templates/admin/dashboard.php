@@ -1,4 +1,5 @@
 <?php
+// 后台首页：站点数据概览和常用管理入口。
 $metrics = [
     ['label' => '文章', 'value' => (int) $counts['posts'], 'href' => admin_url('posts/'), 'note' => '已发布与草稿'],
     ['label' => '页面', 'value' => (int) $counts['pages'], 'href' => admin_url('pages/'), 'note' => '独立页面'],

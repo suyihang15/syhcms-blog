@@ -1,4 +1,5 @@
 <?php
+// 后台友情链接的分组、排序和编辑界面。
 $editId = $edit ? (int) $edit['id'] : 0;
 ?>
 <div class="admin-page-head">

@@ -1,4 +1,5 @@
 <?php
+// 后台导航菜单的新增、编辑和层级设置界面。
 $kind = $edit ? (string) $edit['kind'] : 'custom';
 $kindLabels = ['custom' => '自定义', 'page' => '页面', 'post' => '文章', 'category' => '分类'];
 $objectId = $edit ? (int) $edit['object_id'] : 0;

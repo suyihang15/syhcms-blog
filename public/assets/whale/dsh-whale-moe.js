@@ -1,4 +1,5 @@
-/* dsh-whale-moe v3 — mascot-only presenter (no theme pack dependency).
+/* 鲸鱼娘看板娘的显示与交互逻辑。
+ * dsh-whale-moe v3 — mascot-only presenter (no theme pack dependency).
    Rules: own nodes only, no business-DOM mutation, no text reading,
    one MutationObserver (120ms debounce), no ambient rAF.
    Activation: always on; toggled off via its own gear menu

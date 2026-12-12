@@ -1,4 +1,5 @@
 <?php
+// 处理登录状态、用户权限、会话和 CSRF 校验。
 declare(strict_types=1);
 
 final class Auth

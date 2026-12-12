@@ -64,14 +64,14 @@
 
 ## 环境要求
 
-- PHP 8.1 及以上
+- PHP 8.1及以上（毕竟php前面爆雷了，建议更新到最新的）
 - 扩展：`pdo_sqlite`、`mbstring`、`gd`、`fileinfo`
 - Nginx 或 Apache（Apache 已内置 `public/.htaccess`）
 - `data/` 和 `public/wp-content/uploads/` 需要可写
 
 ## 快速部署
 
-三种方式任选其一，推荐「宝塔面板」，全程点点鼠标。
+三种方式任选其一，推荐「宝塔面板」，毕竟这个面板比直接用sssh快得多
 
 ### 方式一：宝塔面板（最省事）
 
