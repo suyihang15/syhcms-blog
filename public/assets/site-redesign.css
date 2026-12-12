@@ -631,6 +631,7 @@ body.page-template-page-links .content-with-sidebar {
 
 article.post,
 .post-list article.post {
+    display: block;
     background: transparent;
     border: none;
     border-radius: 0;
@@ -726,6 +727,7 @@ article.post,
     line-height: 1.4;
     margin: 0 0 0.7rem;
     letter-spacing: 0;
+    overflow-wrap: anywhere;
 }
 
 .post-list article.post .entry-title a {
@@ -747,6 +749,7 @@ article.post,
     font-size: 0.95rem;
     line-height: 1.78;
     color: var(--text-secondary);
+    overflow-wrap: anywhere;
 }
 
 .post-list article.post .entry-excerpt p {

@@ -223,6 +223,12 @@ SQL
             $pdo->exec('CREATE INDEX IF NOT EXISTS comments_post_status ON comments (post_id, status, created_at)');
             $pdo->exec('PRAGMA user_version = 4');
         }
+
+        if ($version < 5) {
+            self::ensureColumn($pdo, 'posts', 'updated_at', "TEXT NOT NULL DEFAULT ''");
+            $pdo->exec('CREATE INDEX IF NOT EXISTS posts_type_status_sticky_updated ON posts (type, status, sticky DESC, updated_at DESC, id DESC)');
+            $pdo->exec('PRAGMA user_version = 5');
+        }
     }
 
     private static function ensureColumn(PDO $pdo, string $table, string $column, string $definition): void
