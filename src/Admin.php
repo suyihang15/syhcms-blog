@@ -1,4 +1,5 @@
 <?php
+// 管理后台的页面路由与各项管理操作。
 declare(strict_types=1);
 
 function admin_url(string $path = ''): string

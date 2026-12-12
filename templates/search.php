@@ -1,4 +1,4 @@
-<?php require SYH_ROOT . '/templates/header.php'; ?>
+<?php /* 展示搜索结果、分页和无结果提示。 */ require SYH_ROOT . '/templates/header.php'; ?>
 <main class="site-main" id="content">
     <div class="content-with-sidebar">
         <div class="content-area">
@@ -18,7 +18,7 @@
             <?= pagination($paged, $total_pages, '/', $base_query ?? []) ?>
             <?php else: ?>
             <div class="no-results">
-                <p>没有找到相关内容，换个关键词试试？</p>
+                <p>没有找到相关内容，宝贝</p>
                 <?= search_form($query) ?>
             </div>
             <?php endif; ?>

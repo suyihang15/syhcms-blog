@@ -1,4 +1,5 @@
 <?php
+// 后台分类和标签的管理界面。
 $isTag = $taxonomy === 'post_tag';
 $editTaxonomy = $edit ? (string) $edit['taxonomy'] : $taxonomy;
 $nameById = [];

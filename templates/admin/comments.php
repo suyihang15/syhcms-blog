@@ -1,4 +1,5 @@
 <?php
+// 后台评论列表、筛选和审核操作界面。
 $statusLabels = [
     'approved' => '已通过',
     'pending'  => '待审核',

@@ -1,4 +1,5 @@
 <?php
+// 展示文章评论、回复表单和留言板评论。
 /** @var array $post */
 $comment_count = (int) ($comment_count ?? 0);
 $guestbook = (string) $post['template'] === 'page-guestbook.php';

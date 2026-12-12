@@ -1,4 +1,5 @@
 <?php
+// 初始化站点配置、依赖、错误处理、会话和运行目录。
 declare(strict_types=1);
 
 define('SYH_ROOT', dirname(__DIR__));

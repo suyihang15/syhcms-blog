@@ -1,4 +1,5 @@
 <?php
+// 后台文章和独立页面的编辑表单。
 $base   = $type === 'page' ? 'pages' : 'posts';
 $isPage = $type === 'page';
 $createdValue = $post ? date('Y-m-d\TH:i', strtotime((string) $post['created_at'])) : date('Y-m-d\TH:i');

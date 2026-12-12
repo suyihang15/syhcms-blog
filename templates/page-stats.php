@@ -1,4 +1,5 @@
 <?php
+// 展示站点访问量和按时间统计的数据。
 /** @var array $page */
 require SYH_ROOT . '/templates/header.php';
 $since = stats_since();

@@ -1,4 +1,5 @@
 <?php
+// 后台源码编辑器的文件导航与编辑界面。
 $groups = [];
 foreach ($files as $rel => $info) {
     $groups[$info['dir']][] = $rel;

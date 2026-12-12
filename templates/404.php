@@ -1,4 +1,7 @@
-<?php require SYH_ROOT . '/templates/header.php'; ?>
+<?php
+// 访问地址不存在时展示的 404 页面。
+require SYH_ROOT . '/templates/header.php';
+?>
 <main class="site-main" id="content">
     <div class="error-404">
         <div class="error-code">404</div>

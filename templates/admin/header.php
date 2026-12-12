@@ -1,4 +1,5 @@
 <?php
+// 后台公共页头、导航菜单和消息提示。
 $adminUser      = $adminUser ?? Auth::user();
 $title          = $title ?? '后台';
 $currentSection = $currentSection ?? '';

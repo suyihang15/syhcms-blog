@@ -1,4 +1,5 @@
 <?php
+// 普通独立页面的内容模板。
 /** @var array $page */
 require SYH_ROOT . '/templates/header.php';
 ?>

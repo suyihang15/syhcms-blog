@@ -1,4 +1,5 @@
 <?php
+// 当前用户的个人资料和密码设置。
 $roleLabels = ['admin' => '管理员', 'editor' => '编辑', 'author' => '作者', 'subscriber' => '订阅者'];
 $role = (string) $user['role'];
 ?>

@@ -1,4 +1,5 @@
 <?php
+// 后台媒体库：浏览、上传和管理图片附件。
 $imageCount = 0;
 foreach ($rows as $row) {
     if (str_starts_with((string) $row['mime'], 'image/')) {

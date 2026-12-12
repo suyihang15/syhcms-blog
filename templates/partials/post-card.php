@@ -1,4 +1,5 @@
 <?php
+// 首页和归档列表共用的文章卡片。
 /** @var array $post */
 $cats        = categories_of((int) $post['id']);
 $createdTs   = strtotime((string) $post['created_at']);

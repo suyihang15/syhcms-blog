@@ -1,3 +1,4 @@
+<?php /* 后台地址或记录不存在时显示的提示页。 */ ?>
 <div class="admin-panel">
     <div class="admin-empty">
         <h2 style="margin:0 0 8px;">未找到该内容</h2>

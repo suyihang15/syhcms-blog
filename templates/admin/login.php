@@ -1,4 +1,5 @@
 <?php
+// 管理员登录页面。
 $title = '登录';
 $cssVer = is_file(SYH_ROOT . '/public/assets/admin.css') ? (string) filemtime(SYH_ROOT . '/public/assets/admin.css') : '1';
 ?>

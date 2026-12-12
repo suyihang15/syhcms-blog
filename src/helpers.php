@@ -1,4 +1,5 @@
 <?php
+// 放全站共用的小工具：转义、链接、分页、菜单等。
 declare(strict_types=1);
 
 function e(mixed $value): string

@@ -1,4 +1,5 @@
 <?php
+// 后台外观设置：配色、背景和主题显示选项。
 $primary   = (string) setting('primary_color', '');
 $bgColor   = (string) setting('background_color', '');
 $textColor = (string) setting('text_color', '');

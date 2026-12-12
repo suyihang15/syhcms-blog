@@ -1,4 +1,5 @@
 <?php
+// 管理 SQLite 连接、数据表迁移和常用数据库操作。
 declare(strict_types=1);
 
 final class DB

@@ -1,4 +1,7 @@
-<?php require SYH_ROOT . '/templates/header.php'; ?>
+<?php
+// 展示分类、标签等归档内容的文章列表。
+require SYH_ROOT . '/templates/header.php';
+?>
 <main class="site-main" id="content">
     <div class="content-with-sidebar">
         <div class="content-area">
