@@ -148,7 +148,8 @@ if (!$installed && $_SERVER['REQUEST_METHOD'] === 'POST') {
             file_put_contents($lockFile, 'installed at ' . $now . PHP_EOL);
             $done = true;
         } catch (Throwable $e) {
-            $errors[] = '安装失败：' . $e->getMessage();
+            error_log('[install-failed] ' . $e->getMessage());
+            $errors[] = '安装失败，请检查目录权限或服务器日志。';
         }
     }
 }
