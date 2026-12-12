@@ -643,6 +643,7 @@ final class Frontend
      */
     public function linkRequest(): void
     {
+        Auth::verifyCsrf();
         $back = (string) ($_POST['back'] ?? '');
         if (!preg_match('#^/[^\s]*$#', $back)) {
             $back = '/友情链接/';

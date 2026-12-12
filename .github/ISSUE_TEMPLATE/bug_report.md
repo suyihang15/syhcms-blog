@@ -10,7 +10,7 @@ assignees: ""
 
 - PHP 版本：
 - Web 服务器（Nginx / Apache / 宝塔面板）：
-- 浏览器：
+
 
 **复现步骤**
 
