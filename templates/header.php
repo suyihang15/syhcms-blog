@@ -117,6 +117,7 @@ $statDays     = intdiv(max(0, time() - site_launch_ts()), 86400);
 <?php $memorialOn = memorial_active(); if ($memorialOn) { $bodyClass .= ' memorial-mode'; } ?>
 <body class="<?= e(trim($bodyClass)) ?>">
 <?php if ($memorialOn): ?>
+<div class="memorial-gray" aria-hidden="true"></div>
 <div class="memorial-modal" id="memorial-modal" hidden>
     <div class="memorial-card" role="dialog" aria-modal="true" aria-labelledby="memorial-title">
         <div class="memorial-flag"></div>

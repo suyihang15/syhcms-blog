@@ -6838,7 +6838,7 @@ html.dark-mode .comment-friend-badge {
 
 
 /* 国家公祭日（12-13）：全站去色，次日自动恢复 */
-body.memorial-mode{filter:grayscale(1) contrast(1.06) brightness(.82)}
+.memorial-gray{position:fixed;inset:0;z-index:9000;pointer-events:none;-webkit-backdrop-filter:grayscale(1) contrast(1.06) brightness(.82);backdrop-filter:grayscale(1) contrast(1.06) brightness(.82)}
 body.memorial-mode iframe{border:0}
 
 
