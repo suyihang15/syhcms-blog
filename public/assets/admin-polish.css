@@ -1,4 +1,4 @@
-/* ===== 后台排版微调（只加间距，不改结构；原 admin.css 负责主体样式） ===== */
+/* 后台布局补充，载入于 admin.css 之后。 */
 
 /* 设置页：面板之间留出呼吸感，标题区更紧凑 */
 .admin-page-head { margin-bottom: 20px; }
@@ -16,7 +16,7 @@
 .admin-panel .admin-form-group { margin: 22px 0 6px; padding-bottom: 6px; border-bottom: 1px solid var(--a-border); font-size: 13px; color: var(--a-muted); font-weight: 600; }
 .admin-panel .admin-form-group:first-of-type { margin-top: 2px; }
 
-/* 表格：行高放松一点，别挤成一坨 */
+/* 表格行距 */
 .admin-table th { padding: 11px 14px; font-size: 12.5px; }
 .admin-table td { padding: 12px 14px; }
 
@@ -27,7 +27,7 @@
 .syh-editor-visual blockquote { border-left-color: var(--a-primary); }
 .syh-editor-foot { padding: 8px 14px; }
 
-/* 右侧边栏贴着编辑器，别飘太远 */
+/* 编辑页侧栏 */
 .admin-layout-2 { gap: 20px; }
 @media (min-width: 1180px) { .admin-layout-2 { grid-template-columns: minmax(0, 1fr) 320px; } }
 
@@ -45,4 +45,18 @@
   .admin-permalink{flex-wrap:wrap}
   .admin-permalink > span:first-child{border-radius:var(--a-radius-sm);border-right:1px solid var(--a-border-strong);width:100%;margin-bottom:6px}
   .admin-permalink > input{border-radius:var(--a-radius-sm) 0 0 var(--a-radius-sm);flex:1 1 60%}
+}
+
+@media (max-width: 600px) {
+    .admin-topbar { gap: 8px; }
+    .admin-topbar h1 {
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+    .admin-crumb { display: none; }
+    .admin-topbar-actions { flex-shrink: 0; }
+    .admin-topbar-actions > a { white-space: nowrap; }
+    .admin-user { max-width: 100px; overflow: hidden; white-space: nowrap; }
 }

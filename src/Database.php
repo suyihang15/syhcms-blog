@@ -230,6 +230,29 @@ SQL
             $pdo->exec('CREATE INDEX IF NOT EXISTS posts_type_status_sticky_updated ON posts (type, status, sticky DESC, updated_at DESC, id DESC)');
             $pdo->exec('PRAGMA user_version = 5');
         }
+        if ($version < 6) {
+            $pdo->exec(<<<'SQL'
+CREATE TABLE IF NOT EXISTS ai_usage (
+    day TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    calls INTEGER NOT NULL DEFAULT 0,
+    tokens INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, kind)
+);
+CREATE TABLE IF NOT EXISTS ai_cache (
+    qhash TEXT PRIMARY KEY,
+    answer TEXT NOT NULL DEFAULT '',
+    refs TEXT NOT NULL DEFAULT '[]',
+    created_at INTEGER NOT NULL,
+    question TEXT NOT NULL DEFAULT '',
+    ttl INTEGER NOT NULL DEFAULT 1800
+);
+SQL
+            );
+            self::ensureColumn($pdo, 'ai_cache', 'question', "TEXT NOT NULL DEFAULT ''");
+            self::ensureColumn($pdo, 'ai_cache', 'ttl', 'INTEGER NOT NULL DEFAULT 1800');
+            $pdo->exec('PRAGMA user_version = 6');
+        }
     }
 
     private static function ensureColumn(PDO $pdo, string $table, string $column, string $definition): void

@@ -11,6 +11,7 @@ require dirname(__DIR__) . '/src/bootstrap.php';
 $lockFile = SYH_ROOT . '/data/install.lock';
 $errors   = [];
 $done     = false;
+$isCli    = PHP_SAPI === 'cli';
 
 $installed = is_file($lockFile);
 if (!$installed) {
@@ -33,7 +34,24 @@ $form = [
     'email'      => '',
 ];
 
-if (!$installed && $_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($isCli) {
+    if ($installed) {
+        fwrite(STDOUT, "站点已经安装，无需重复安装。\n");
+        exit(0);
+    }
+    $args = getopt('', ['site-url:', 'site-name:', 'site-desc:', 'admin-user:', 'admin-pass:', 'admin-email:']);
+    $_POST = [
+        'site_url' => $args['site-url'] ?? 'http://localhost',
+        'site_name' => $args['site-name'] ?? '我的站点',
+        'site_desc' => $args['site-desc'] ?? '',
+        'login' => $args['admin-user'] ?? 'admin',
+        'email' => $args['admin-email'] ?? '',
+        'password' => $args['admin-pass'] ?? '',
+        'password2' => $args['admin-pass'] ?? '',
+    ];
+}
+
+if (!$installed && ($isCli || ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
     $form['site_name'] = trim((string) ($_POST['site_name'] ?? ''));
     $form['site_url']  = rtrim(trim((string) ($_POST['site_url'] ?? '')), '/');
     $form['site_desc'] = trim((string) ($_POST['site_desc'] ?? ''));
@@ -43,7 +61,7 @@ if (!$installed && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $pass2             = (string) ($_POST['password2'] ?? '');
     $token             = (string) ($_POST['token'] ?? '');
 
-    if (!hash_equals((string) ($_SESSION['install_token'] ?? ''), $token)) {
+    if (!$isCli && ($token === '' || !hash_equals((string) ($_SESSION['install_token'] ?? ''), $token))) {
         $errors[] = '页面已过期，请刷新后重试。';
     }
     if ($form['site_name'] === '' || mb_strlen($form['site_name']) > 60) {
@@ -75,8 +93,9 @@ if (!$installed && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors) {
         try {
+            DB::pdo()->beginTransaction();
             $now = date('Y-m-d H:i:s');
-            DB::insert('users', [
+            $adminId = DB::insert('users', [
                 'login'         => $form['login'],
                 'email'         => $form['email'],
                 'pass'          => password_hash($pass, PASSWORD_DEFAULT),
@@ -117,7 +136,7 @@ if (!$installed && $_SERVER['REQUEST_METHOD'] === 'POST') {
                     'title'          => $title,
                     'content'        => $content,
                     'excerpt'        => '',
-                    'author_id'      => 1,
+                    'author_id'      => $adminId,
                     'created_at'     => $now,
                     'updated_at'     => $now,
                     'comment_status' => $slug === 'guestbook' ? 'open' : 'closed',
@@ -145,13 +164,27 @@ if (!$installed && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
             }
 
+            DB::pdo()->commit();
             file_put_contents($lockFile, 'installed at ' . $now . PHP_EOL);
             $done = true;
         } catch (Throwable $e) {
+            if (DB::pdo()->inTransaction()) {
+                DB::pdo()->rollBack();
+            }
+            unset($GLOBALS['__syh_options']);
             error_log('[install-failed] ' . $e->getMessage());
             $errors[] = '安装失败，请检查目录权限或服务器日志。';
         }
     }
+}
+
+if ($isCli) {
+    if ($done) {
+        fwrite(STDOUT, "安装完成，可以登录后台。\n");
+        exit(0);
+    }
+    fwrite(STDERR, implode("\n", $errors) . "\n");
+    exit(1);
 }
 
 if (!$installed && empty($_SESSION['install_token'])) {

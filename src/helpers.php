@@ -7,6 +7,18 @@ function e(mixed $value): string
     return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+/** 用文件内容生成资源版本，上传后无需在 Web 目录生成副本。 */
+function asset_version(string $path): string
+{
+    static $versions = [];
+    if (!isset($versions[$path])) {
+        $file = SYH_ROOT . '/public/' . ltrim($path, '/');
+        $hash = is_file($file) ? hash_file('sha256', $file) : false;
+        $versions[$path] = $hash !== false ? substr($hash, 0, 12) : '1';
+    }
+    return $versions[$path];
+}
+
 function attr(mixed $value): string
 {
     return e($value);
@@ -1135,15 +1147,7 @@ function comments_tree(int $postId): array
     return array_map($build, $roots);
 }
 
-/**
- * 评论配图：把用户上传的图片存进 uploads，返回相对路径（失败返回 ''）。
- *
- * 隐私相关：
- *  - 用 GD 重新编码一遍，顺手丢掉相机写进去的 EXIF（里面常有拍摄地点 GPS），
- *    所以别人就算下载原图，也拿不到你家坐标；
- *  - 文件名随机生成，不保留原始文件名（原文件名常含人名、设备名）；
- *  - 只放行 jpg / png / gif / webp，大小上限 3MB。
- */
+/** 保存评论配图，返回上传目录内的相对路径，失败返回空字符串。 */
 function comment_upload_image(array $file): string
 {
     if (!isset($file['tmp_name'], $file['size'], $file['error']) || (int) $file['error'] !== UPLOAD_ERR_OK) {
@@ -1190,19 +1194,6 @@ function comment_upload_image(array $file): string
     return $ok ? $rel : '';
 }
 
-/**
- * 取一个小游戏最近上传的成绩截图（最多 10 张）。
- * 表里只有「游戏 / 图片路径 / 时间」三列，没有任何身份信息。
- */
-/*
- * 小游戏分类的固定顺序（空分类的游戏归到「其它」）。
- * 顺序即列表页从上到下的展示顺序。
- */
-/**
- * ===== 站内 AI 助手（可选功能，后台开关） =====
- * 设计原则：密钥只在服务端使用；问题不落库；每个会话有次数上限（存在 session 里，
- * 不记录 IP），避免被人刷爆你的 API 账单。
- */
 function comment_author_is_admin(array $comment): bool
 {
     $user = user_row((int) ($comment['user_id'] ?? 0));
@@ -1232,10 +1223,7 @@ function ai_enabled(): bool
     return ai_setting('enabled') === '1' && ai_setting('key') !== '';
 }
 
-/**
- * 用站内文章做“粗糙的 RAG”：按关键词在标题/正文里搜，取最近的几条当上下文。
- * 不引入向量库——这套站内搜索够用，而且不增加依赖。
- */
+/** 按关键词检索站内文章，为问答提供上下文。 */
 function ai_search_posts(string $question, int $limit = 3): array
 {
     // 中文一般没有空格：先按标点/空白切，切不出来就按 2 字滑窗取词

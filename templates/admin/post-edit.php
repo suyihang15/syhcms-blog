@@ -7,7 +7,7 @@ $coverId = (int) ($post['cover_id'] ?? 0);
 $coverUrl = $coverId > 0 ? media_url($coverId) : '';
 $tagsValue = implode(', ', $selectedTags);
 $statusValue = (string) ($post['status'] ?? 'publish');
-$editorVer = is_file(SYH_ROOT . '/public/assets/admin-editor.js') ? (string) filemtime(SYH_ROOT . '/public/assets/admin-editor.js') : '1';
+$editorVer = asset_version('assets/admin-editor.js');
 $postId = (int) ($post['id'] ?? 0);
 ?>
 <div class="admin-page-head">

@@ -392,7 +392,7 @@ final class Admin
             'title'          => $title,
             'content'        => $content,
             'excerpt'        => $excerpt,
-            'author_id'      => (int) Auth::user()['id'],
+            'author_id'      => (int) ($existing['author_id'] ?? Auth::user()['id']),
             'created_at'     => $created,
             'updated_at'     => now(),
             'comment_status' => $commentStatus,
@@ -1136,7 +1136,7 @@ final class Admin
     private function links(array $segments, string $method): void
     {
         $action = $segments[1] ?? '';
-        // 友链申请（前台提交 → AI 初筛 → 这里人工点通过/拒绝）
+        // 友链申请审核。
         if ($action === 'approve-request' && $method === 'POST') {
             Auth::verifyCsrf();
             $req = DB::one('SELECT * FROM link_requests WHERE id = ?', [(int) ($_POST['id'] ?? 0)]);
@@ -1302,9 +1302,10 @@ final class Admin
             'ai_base', 'ai_model', 'ai_daily_limit', 'ai_timeout', 'ai_max_tokens', 'mascot_type',
             'ai_name', 'ai_owner', 'ai_persona', 'ai_greeting', 'ai_chips', 'ai_temperature',
         ];
-        $bools = ['comment_moderation', 'comment_whitelist', 'require_name_email', 'mail_enabled', 'commenter_notify', 'live2d_enabled', 'live2d_mobile', 'live2d_bubble', 'ai_enabled', 'ai_mod_comment', 'ai_mod_link', 'link_request_open', 'ai_cache', 'ai_show_refs', 'memorial_enabled'];
+        $bools = ['comment_moderation', 'comment_whitelist', 'require_name_email', 'mail_enabled', 'commenter_notify', 'live2d_enabled', 'live2d_mobile', 'live2d_bubble', 'whale_enabled', 'ai_enabled', 'ai_mod_comment', 'ai_mod_link', 'link_request_open', 'ai_cache', 'ai_show_refs', 'memorial_enabled'];
         if ($method === 'POST') {
             Auth::verifyCsrf();
+            $updates = [];
             foreach ($fields as $key) {
                 if (!array_key_exists($key, $_POST)) {
                     continue;
@@ -1329,6 +1330,10 @@ final class Admin
                     && !str_starts_with($value, '/')
                     && (!filter_var($value, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $value))) {
                     flash('error', $key . ' 需以 / 开头或为完整的 http(s) URL。');
+                    redirect(admin_url('settings/'));
+                }
+                if ($key === 'timezone' && !in_array($value, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true)) {
+                    flash('error', '请选择有效的时区。');
                     redirect(admin_url('settings/'));
                 }
                 if ($key === 'posts_per_page') {
@@ -1371,22 +1376,34 @@ final class Admin
                     flash('error', $key === 'smtp_from' ? '发件地址格式不正确。' : '通知邮箱格式不正确。');
                     redirect(admin_url('settings/'));
                 }
-                set_option($key, $value);
+                $updates[$key] = $value;
             }
             foreach ($bools as $key) {
-                set_option($key, isset($_POST[$key]) ? '1' : '0');
+                $updates[$key] = isset($_POST[$key]) ? '1' : '0';
             }
             // SMTP 密码：留空表示保持原值；勾选“清除”则清空。
             // AI 密钥：留空表示保持原值，避免每次保存都要重新粘贴
             if (isset($_POST['ai_key_clear'])) {
-                set_option('ai_key', '');
+                $updates['ai_key'] = '';
             } elseif (trim((string) ($_POST['ai_key'] ?? '')) !== '') {
-                set_option('ai_key', trim((string) $_POST['ai_key']));
+                $updates['ai_key'] = trim((string) $_POST['ai_key']);
             }
             if (isset($_POST['smtp_pass_clear'])) {
-                set_option('smtp_pass', '');
+                $updates['smtp_pass'] = '';
             } elseif ((string) ($_POST['smtp_pass'] ?? '') !== '') {
-                set_option('smtp_pass', (string) $_POST['smtp_pass']);
+                $updates['smtp_pass'] = (string) $_POST['smtp_pass'];
+            }
+            $pdo = DB::pdo();
+            $pdo->beginTransaction();
+            try {
+                foreach ($updates as $key => $value) {
+                    set_option($key, $value);
+                }
+                $pdo->commit();
+            } catch (Throwable $error) {
+                $pdo->rollBack();
+                unset($GLOBALS['__syh_options']);
+                throw $error;
             }
             // 清理旧版自绘形象配置，避免残留“默认形象”开关
             if (array_key_exists('mascot_style', options_all())) {

@@ -29,7 +29,7 @@ final class App
             json_out(stats_data());
         }
 
-        if (str_starts_with($path, '/admin')) {
+        if (str_starts_with($path, '/admin/')) {
             (new Admin())->dispatch($path, $method);
             return;
         }

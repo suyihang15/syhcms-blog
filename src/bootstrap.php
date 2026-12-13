@@ -15,7 +15,7 @@ require SYH_ROOT . '/src/App.php';
 require SYH_ROOT . '/src/Frontend.php';
 require SYH_ROOT . '/src/Admin.php';
 
-date_default_timezone_set('Asia/Shanghai');
+date_default_timezone_set((string) (SYH_CONFIG['timezone'] ?? 'Asia/Shanghai'));
 
 if (SYH_CONFIG['debug']) {
     ini_set('display_errors', '1');
@@ -45,7 +45,9 @@ ini_set('session.use_strict_mode', '1');
 ini_set('session.use_only_cookies', '1');
 // 爬虫/扫描器不创建会话：站内绝大部分请求是 bot，
 // 之前每个请求都写一个 session 文件，data/sessions 堆积了上万个碎片文件。
-if (stats_is_bot()) {
+if (stats_is_bot()
+    && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)
+    && !isset($_COOKIE[session_name()])) {
     $_SESSION = [];
 } else {
     ini_set('session.gc_probability', '1');
@@ -58,4 +60,9 @@ foreach (['data', 'data/backup', 'data/cache'] as $dir) {
     if (!is_dir(SYH_ROOT . '/' . $dir)) {
         mkdir(SYH_ROOT . '/' . $dir, 0775, true);
     }
+}
+
+$timezone = (string) setting('timezone', SYH_CONFIG['timezone'] ?? 'Asia/Shanghai');
+if (in_array($timezone, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true)) {
+    date_default_timezone_set($timezone);
 }

@@ -25,7 +25,7 @@ $editorMedia = array_map(static fn (array $m): array => [
     'alt'   => (string) $m['alt'],
     'title' => (string) ($m['title'] !== '' ? $m['title'] : $m['file']),
 ], $media);
-$jsVer = is_file(SYH_ROOT . '/public/assets/admin-appearance.js') ? (string) filemtime(SYH_ROOT . '/public/assets/admin-appearance.js') : '1';
+$jsVer = asset_version('assets/admin-appearance.js');
 ?>
 <div class="admin-page-head">
     <div>

@@ -29,4 +29,4 @@ Thumbs.db
 *.swo
 
 # 部署时生成的带内容哈希的样式副本
-public/assets/site-????????.css
+public/assets/site-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].css

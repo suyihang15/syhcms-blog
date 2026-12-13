@@ -6,7 +6,7 @@ foreach ($files as $rel => $info) {
 }
 ksort($groups);
 $currentInfo = $files[$currentFile] ?? ['size' => $fileSize, 'mtime' => $fileMtime, 'dir' => ''];
-$codeVer = is_file(SYH_ROOT . '/public/assets/admin-code.js') ? (string) filemtime(SYH_ROOT . '/public/assets/admin-code.js') : '1';
+$codeVer = asset_version('assets/admin-code.js');
 ?>
 <div class="admin-page-head">
     <div>

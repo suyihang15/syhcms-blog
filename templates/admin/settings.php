@@ -505,5 +505,5 @@ $notifyTo = $value('notify_email') !== '' ? $value('notify_email') : Mailer::rec
     <div class="admin-note">仅识别 Cubism 3/4 的 .model3.json 套装；Cubism 2 的 .model.json 不会被识别。请确认模型授权允许在你的站点使用。</div>
 </div>
 
-<?php $settingsJsVer = is_file(SYH_ROOT . '/public/assets/admin-settings.js') ? (string) filemtime(SYH_ROOT . '/public/assets/admin-settings.js') : '1'; ?>
+<?php $settingsJsVer = asset_version('assets/admin-settings.js'); ?>
 <script src="/assets/admin-settings.js?v=<?= e($settingsJsVer) ?>"></script>

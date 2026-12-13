@@ -4,24 +4,29 @@
 </div>
 <script>
 (function () {
-    document.querySelectorAll('.admin-menu-toggle').forEach(function (btn) {
+    var menuButtons = document.querySelectorAll('.admin-menu-toggle');
+    function setMenuOpen(open) {
+        document.body.classList.toggle('admin-nav-open', open);
+        menuButtons.forEach(function (btn) {
+            btn.setAttribute('aria-expanded', String(open));
+            btn.setAttribute('aria-label', open ? '关闭菜单' : '打开菜单');
+        });
+    }
+    menuButtons.forEach(function (btn) {
         btn.addEventListener('click', function () {
-            document.body.classList.toggle('admin-nav-open');
+            setMenuOpen(!document.body.classList.contains('admin-nav-open'));
         });
     });
 
     document.addEventListener('click', function (event) {
         if (!document.body.classList.contains('admin-nav-open')) return;
+        if (event.target.closest('.admin-menu-toggle')) return;
         var sidebar = document.getElementById('admin-sidebar');
-        if (sidebar && !sidebar.contains(event.target)) {
-            document.body.classList.remove('admin-nav-open');
-        }
+        if (sidebar && !sidebar.contains(event.target)) setMenuOpen(false);
     });
 
     document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape') {
-            document.body.classList.remove('admin-nav-open');
-        }
+        if (event.key === 'Escape') setMenuOpen(false);
     });
 
     document.querySelectorAll('form[data-confirm]').forEach(function (form) {

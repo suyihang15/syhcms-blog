@@ -1,9 +1,4 @@
-/*
- * 苏的小站 —— 重设计 v3「长卷与扉页」
- * 载入于 site.css 之后，覆盖原「毛玻璃卡片」主题。
- * 设计语言：暖纸 / 墨色 / 朱砂；左固定侧栏 + 纵向文章列表；
- * 靠留白与细分割线组织版面，去卡片、去厚重阴影、去浮夸动效。
- */
+/* 前台布局与配色，载入于 site.css 之后。 */
 
 /* ============================================
    1. 色彩与变量（覆盖）
@@ -287,6 +282,7 @@ body.page-template-page-links .content-with-sidebar {
     line-height: 1.25;
     letter-spacing: 0.01em;
     margin: 0;
+    overflow-wrap: anywhere;
 }
 
 .site-sidebar .site-title a {
@@ -1482,12 +1478,22 @@ body.reading-mode .site-main {
     }
 
     .site-mobile-bar .site-title {
+        flex: 1 1 0;
+        min-width: 0;
         font-size: 1.1rem;
         font-weight: 700;
         margin: 0;
     }
 
+    .site-mobile-bar .site-title a {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
     .mobile-bar-actions {
+        flex-shrink: 0;
         display: flex;
         align-items: center;
         gap: 0.3rem;

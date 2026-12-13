@@ -1,15 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/**
- * 友链 RSS：抓取各站最近一篇文章，落盘缓存，页面渲染不等待外站。
- *
- * 设计要点：
- * - 缓存 6 小时；过期后先返回旧数据，等响应结束再后台刷新。
- * - 首次（无缓存）才同步抓取，且总预算 3 秒。
- * - 抓取失败保留旧标题，只记录时间，避免频繁重试。
- * - 只允许 http/https 公网地址，拒绝内网与回环，降低 SSRF 风险。
- */
+/** 抓取友链 RSS，并缓存解析结果。 */
 
 const FRIEND_FEED_TTL = 21600;       // 缓存有效期 6 小时
 const FRIEND_FEED_MAX_BYTES = 524288; // 单个 feed 最多读 512KB
@@ -209,6 +201,10 @@ function friend_feed_parse(string $xml, string $baseUrl): ?array
 {
     if (trim($xml) === '') {
         return null;
+    }
+
+    if (!class_exists('DOMDocument')) {
+        return friend_feed_parse_regex($xml, $baseUrl);
     }
 
     $prev = libxml_use_internal_errors(true);

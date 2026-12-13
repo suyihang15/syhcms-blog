@@ -2,11 +2,11 @@
 
 一个轻量的个人博客程序：PHP + SQLite，不需要 Composer，也不需要单独的数据库服务。上传、安装、写文章，就这三步。
 
-![version](https://img.shields.io/badge/version-1.4.0-blue) ![php](https://img.shields.io/badge/PHP-8.0%2B-777bb4) ![license](https://img.shields.io/badge/license-MIT-green)
+![version](https://img.shields.io/badge/version-1.5.1-blue) ![php](https://img.shields.io/badge/PHP-8.1%2B-777bb4) ![license](https://img.shields.io/badge/license-MIT-green)
 
 ## 功能特性
 
-**开箱即用的前台主题**
+**前台主题**
 
 - 响应式布局，手机 / 平板 / 桌面自适应
 - 亮色 / 暗色模式，一键切换并记住偏好
@@ -64,16 +64,17 @@
 
 ## 环境要求
 
-- PHP 8.1及以上（毕竟php前面爆雷了，建议更新到最新的）
-- 扩展：`pdo_sqlite`、`mbstring`、`gd`、`fileinfo`
+- PHP 8.1 及以上
+- 必需扩展：`pdo_sqlite`、`mbstring`、`gd`、`fileinfo`
+- 可选扩展：`curl` 用于友链 RSS 抓取，`dom` 用于 XML 解析，`zip` 用于上传 Live2D 压缩包
 - Nginx 或 Apache（Apache 已内置 `public/.htaccess`）
 - `data/` 和 `public/wp-content/uploads/` 需要可写
 
 ## 快速部署
 
-三种方式任选其一，推荐「宝塔面板」，毕竟这个面板比直接用sssh快得多
+可通过面板、命令行或手动配置部署。
 
-### 方式一：宝塔面板（最省事）
+### 方式一：宝塔面板
 
 1. 安装宝塔面板，软件商店装好 **Nginx** 和 **PHP 8.1+**；在「PHP 设置 → 安装扩展」里确认 `pdo_sqlite`、`mbstring`、`gd`、`fileinfo` 四个扩展已安装（`pdo_sqlite` 尤其要确认）。
 2. 「网站 → 添加站点」，填域名并创建。
@@ -109,7 +110,7 @@ bash deploy/install.sh \
 
 把站点根目录指向 `public/`，浏览器访问 `/install.php` 按提示安装。Nginx 见下方；Apache 无需额外配置，程序已自带 `public/.htaccess`，只要确保开启 `mod_rewrite`。
 
-> 无论哪种方式，安装都会创建 `data/site.sqlite`，写入两篇示例文章、关于 / 友链 / 留言板三个页面和一组导航菜单。默认管理员 `admin` / `password`，登录后请立刻在「用户」里改掉。
+> 安装会创建 `data/site.sqlite`、关于 / 归档 / 统计 / 留言板 / 友链页面和导航菜单。网页安装时自行填写账号密码；命令行安装必须指定 `--admin-pass`（至少 8 位）。重复运行安装不会覆盖现有数据。
 
 ## Nginx 配置
 
@@ -148,7 +149,7 @@ location / {
 ## 后台
 
 - 地址：`/admin/`
-- 首次登录：`admin` / `password`
+- 首次登录：使用安装时设置的账号和密码
 - 设置：站点名称、描述、地址、时区、每页文章数、备案号、SMTP 邮件通知
 - 外观：主题色、背景色、文字色、Logo、favicon、首页封面、横幅文字、自定义 CSS
 - 内容：文章、页面、分类、标签、评论、媒体库、菜单、友链、用户
@@ -275,6 +276,12 @@ nginx -s reload
 ```
 
 `.gz` 属于构建产物，已加入 `.gitignore`，仓库里不含。
+
+## 本地检查
+
+在项目根目录运行 `php -S 127.0.0.1:8080 -t public public/router.php`。需要自动刷新时，在命令前加 `SYH_DEV_RELOAD=1`；默认不注入刷新脚本。
+
+安装所需 PHP 扩展后，运行 `python3 tests/http_smoke.py` 检查安装、分页和后台保存。测试使用临时目录和独立数据库，不会修改现有站点数据。
 
 ## 备份与恢复
 

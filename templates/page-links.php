@@ -11,7 +11,7 @@ foreach ($link_groups as $items) {
         }
     }
 }
-// 只读取缓存里已有的结果，过期由后台刷新，不阻塞页面
+// 有缓存时先显示缓存，首次访问最多等待 3 秒。
 $friendFeeds = $feedUrls !== [] ? friend_feed_map(array_keys($feedUrls)) : [];
 
 // 友链按各自最新文章的发布时间倒序排列，最新的在最前面；
@@ -42,7 +42,7 @@ $siteInfo = [
 $applyTitle = trim((string) setting('links_page_apply_title')) ?: '申请友链';
 $applyContent = trim((string) setting('links_page_apply_content'));
 $applyContact = trim((string) setting('links_page_apply_contact'));
-$siteIntro = trim((string) setting('links_page_site_intro', '互帮互助，万物互联'));
+$siteIntro = trim((string) setting('links_page_site_intro', '我的站点信息'));
 ?>
 <main class="site-main" id="content">
     <div class="content-with-sidebar">

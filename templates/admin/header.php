@@ -48,7 +48,7 @@ $navGroups = [
         'profile'    => ['个人资料', admin_url('profile/')],
     ],
 ];
-$cssVer = is_file(SYH_ROOT . '/public/assets/admin.css') ? (string) filemtime(SYH_ROOT . '/public/assets/admin.css') : '1';
+$cssVer = asset_version('assets/admin.css');
 if (!Auth::can('admin')) {
     unset(
         $navGroups['站点']['users'],
@@ -66,7 +66,7 @@ if (!Auth::can('admin')) {
     <meta name="robots" content="noindex, nofollow">
     <title><?= e($title) ?> - <?= e(site_name()) ?> 后台</title>
     <link rel="stylesheet" href="/assets/admin.css?v=<?= e($cssVer) ?>">
-    <?php $polishVer = is_file(SYH_ROOT . '/public/assets/admin-polish.css') ? (string) filemtime(SYH_ROOT . '/public/assets/admin-polish.css') : '1'; ?>
+    <?php $polishVer = asset_version('assets/admin-polish.css'); ?>
     <link rel="stylesheet" href="/assets/admin-polish.css?v=<?= e($polishVer) ?>">
 </head>
 <body class="admin-body">
@@ -98,7 +98,7 @@ if (!Auth::can('admin')) {
 
     <div class="admin-main">
         <header class="admin-topbar">
-            <button type="button" class="admin-menu-toggle" aria-label="打开菜单" aria-controls="admin-sidebar">
+            <button type="button" class="admin-menu-toggle" aria-label="打开菜单" aria-controls="admin-sidebar" aria-expanded="false">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
             </button>
             <span class="admin-crumb">后台</span>

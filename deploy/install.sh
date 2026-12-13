@@ -4,7 +4,7 @@
 #
 #   bash deploy/install.sh --site-url=https://example.com --site-name=我的博客
 #
-# 不传参数时使用默认值：站点 http://localhost，管理员 admin / password。
+# 必须通过 --admin-pass 指定至少 8 位的管理员密码。
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

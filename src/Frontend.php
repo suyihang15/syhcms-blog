@@ -62,8 +62,8 @@ final class Frontend
 
         if (preg_match('#^/page/(\d+)/$#', $path, $m)) {
             // 搜索分页走 /page/n/?s=…，这里不能直接当首页翻页处理。
-            if (isset($_GET['s']) && trim((string) $_GET['s']) !== '') {
-                $this->search();
+            if (isset($_GET['s'])) {
+                $this->search(max(1, (int) $m[1]));
                 return;
             }
             $this->home(max(1, (int) $m[1]));
@@ -117,9 +117,6 @@ final class Frontend
             }
             $page = DB::one("SELECT * FROM posts WHERE type = 'page' AND status = 'publish' AND slug = ? LIMIT 1", [$slug]);
             if ($page) {
-                if ($slug === 'links') {
-                    // /links/ 由上面的别名分支处理。
-                }
                 $this->page($page);
                 return;
             }
@@ -141,7 +138,7 @@ final class Frontend
     {
         $total = (int) DB::val("SELECT COUNT(*) FROM posts WHERE type = 'post' AND status = 'publish'", [], 0);
         $pages = max(1, (int) ceil($total / $this->perPage));
-        if ($paged > $pages && $total > 0) {
+        if ($paged > $pages) {
             $this->notFound();
             return;
         }
@@ -174,7 +171,11 @@ final class Frontend
             0
         );
         $pages  = max(1, (int) ceil($total / $this->perPage));
-        $paged  = max(1, min($paged, $pages));
+        if ($paged > $pages) {
+            $this->notFound();
+            return;
+        }
+        $paged = max(1, $paged);
         $offset = ($paged - 1) * $this->perPage;
         $posts  = DB::all(
             "SELECT p.* FROM posts p JOIN post_terms pt ON pt.post_id = p.id
@@ -188,7 +189,7 @@ final class Frontend
             'title'       => $label,
             'description' => trim((string) $term['description']) !== '' ? (string) $term['description'] : $label . ' · ' . site_name(),
             'body_class'  => 'archive ' . ($isTag ? 'tag' : 'category') . ' term-' . $term['id'],
-            'canonical'   => abs_url(term_path($term) . '/'),
+            'canonical'   => abs_url(term_path($term) . '/' . ($paged > 1 ? 'page/' . $paged . '/' : '')),
             'heading'     => $label,
             'term'        => $term,
             'posts'       => $posts,
@@ -215,7 +216,11 @@ final class Frontend
             return;
         }
         $pages  = max(1, (int) ceil($total / $this->perPage));
-        $paged  = max(1, min($paged, $pages));
+        if ($paged > $pages) {
+            $this->notFound();
+            return;
+        }
+        $paged = max(1, $paged);
         $offset = ($paged - 1) * $this->perPage;
         $posts  = DB::all(
             "SELECT * FROM posts WHERE type = 'post' AND status = 'publish' AND author_id = ? ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?",
@@ -226,7 +231,7 @@ final class Frontend
             'title'       => '作者：' . $name,
             'description' => '作者：' . $name . ' · ' . site_name(),
             'body_class'  => 'archive author',
-            'canonical'   => abs_url('author/' . rawurlencode((string) $user['login']) . '/'),
+            'canonical'   => abs_url('author/' . rawurlencode((string) $user['login']) . '/' . ($paged > 1 ? 'page/' . $paged . '/' : '')),
             'heading'     => '作者：' . $name,
             'posts'       => $posts,
             'paged'       => $paged,
@@ -248,7 +253,11 @@ final class Frontend
             return;
         }
         $pages  = max(1, (int) ceil($total / $this->perPage));
-        $paged  = max(1, min($paged, $pages));
+        if ($paged > $pages) {
+            $this->notFound();
+            return;
+        }
+        $paged = max(1, $paged);
         $offset = ($paged - 1) * $this->perPage;
         $posts  = DB::all(
             "SELECT * FROM posts WHERE type = 'post' AND status = 'publish' AND created_at LIKE ? ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?",
@@ -260,7 +269,7 @@ final class Frontend
             'title'       => '日期：' . $label,
             'description' => '日期归档：' . $label,
             'body_class'  => 'archive date',
-            'canonical'   => $base,
+            'canonical'   => $base . ($paged > 1 ? 'page/' . $paged . '/' : ''),
             'heading'     => '日期：' . $label,
             'posts'       => $posts,
             'paged'       => $paged,
@@ -269,10 +278,10 @@ final class Frontend
         ]);
     }
 
-    private function search(): void
+    private function search(?int $pathPage = null): void
     {
         $query = trim((string) ($_GET['s'] ?? ''));
-        $paged = max(1, (int) ($_GET['paged'] ?? 1));
+        $paged = $pathPage ?? max(1, (int) ($_GET['paged'] ?? 1));
         $posts = [];
         $total = 0;
         $pages = 1;
@@ -284,18 +293,25 @@ final class Frontend
                 0
             );
             $pages  = max(1, (int) ceil($total / $this->perPage));
-            $paged  = max(1, min($paged, $pages));
+            if ($paged > $pages) {
+                $this->notFound();
+                return;
+            }
             $offset = ($paged - 1) * $this->perPage;
             $posts  = DB::all(
                 "SELECT * FROM posts WHERE status = 'publish' AND type IN ('post','page') AND (title LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\' OR excerpt LIKE ? ESCAPE '\\') ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?",
                 [$needle, $needle, $needle, $this->perPage, $offset]
             );
         }
+        if ($paged > $pages) {
+            $this->notFound();
+            return;
+        }
         $this->renderPage('search', [
             'title'       => '搜索结果：' . $query,
             'description' => '搜索：' . $query,
             'body_class'  => 'search search-results',
-            'canonical'   => abs_url('?s=' . rawurlencode($query)),
+            'canonical'   => abs_url(($paged > 1 ? 'page/' . $paged . '/' : '') . '?s=' . rawurlencode($query)),
             'query'       => $query,
             'posts'       => $posts,
             'total'       => $total,
@@ -590,14 +606,7 @@ final class Frontend
         redirect($back);
     }
 
-    /**
-     * 小游戏成绩墙：玩家主动传一张成绩截图才会走到这里（不填分数、不填昵称）。
-     *
-     * 隐私原则：
-     *  - 只写 game / image / created_at 三列，不存 IP、UA、昵称、邮箱、会话 ID；
-     *  - 不做按 IP 的限流（那等于间接记录 IP），靠「每个游戏只留最近 10 张」控制大小；
-     *  - 图片用 GD 重编码，顺手去掉 EXIF（含 GPS）。
-     */
+    /** 保存访客提交的小游戏成绩截图。 */
     public function submitGameScore(): void
     {
         Auth::verifyCsrf();
@@ -637,11 +646,7 @@ final class Frontend
         redirect($back . '#rank');
     }
 
-    /**
-     * 友链申请：POST /link-request/
-     * 校验 → 简单防刷 → AI 初筛（只写进待审表，不直接上线）→ 回原页面提示。
-     * 不保存 IP；只留站名/网址/简介，够站长人工复核用。
-     */
+    /** 接收并校验友链申请。 */
     public function linkRequest(): void
     {
         Auth::verifyCsrf();
@@ -679,7 +684,7 @@ final class Frontend
         }
         // 已经加过同一个站就不重复入队
         if (DB::val('SELECT COUNT(*) FROM links WHERE url = ?', [$url], 0) || DB::val("SELECT COUNT(*) FROM link_requests WHERE url = ? AND status = 'pending'", [$url], 0)) {
-            flash('success', '这个站已经在列表里 / 已经提交过了，等我处理。');
+            flash('success', '该站点已在友链列表中，或已有待审核的申请。');
             redirect($back);
         }
         $mod  = ai_moderate('link', ['name' => $name, 'url' => $url, 'description' => $desc]);
@@ -692,15 +697,11 @@ final class Frontend
             'ai_flag'     => $flag,
             'created_at'  => now(),
         ]);
-        flash('success', '收到，已进待审列表，我看到会手动过一遍。');
+        flash('success', '申请已提交，审核后会显示在友链列表。');
         redirect($back);
     }
 
-    /**
-     * 站内 AI 助手接口：POST /ai/ask/，body 为 {"q":"..."}。
-     * 只返回文本和参考文章链接；问题不写库、不记录 IP。
-     * 每个会话每小时 20 次（计数放在 session 里，不落盘）。
-     */
+    /** 处理站内问答请求。 */
     public function aiAsk(): void
     {
         header('Content-Type: application/json; charset=UTF-8');

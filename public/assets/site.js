@@ -1,10 +1,16 @@
-/**
- * 苏的小站主题脚本
- * Version: 3.0
- */
+/* 主题交互 */
 
 (function() {
     'use strict';
+
+    const preferences = {
+        get(key) {
+            try { return localStorage.getItem(key); } catch (error) { return null; }
+        },
+        set(key, value) {
+            try { localStorage.setItem(key, value); } catch (error) {}
+        }
+    };
 
     // 滚动事件节流：把同一帧内的多次触发合并成一次，降低滚动时开销。
     function onScroll(handler) {
@@ -19,7 +25,6 @@
         }, { passive: true });
     }
 
-    // ============================================
     const BackToTop = {
         init() {
             this.button = document.querySelector('.back-to-top');
@@ -27,6 +32,7 @@
 
             this.button.addEventListener('click', () => this.scrollToTop());
             onScroll(() => this.toggleVisibility());
+            this.toggleVisibility();
         },
 
         scrollToTop() {
@@ -42,15 +48,15 @@
         }
     };
 
-    // ============================================
     // 阅读进度条
-    // ============================================
     const ReadingProgress = {
         init() {
             this.bar = document.querySelector('.reading-progress-bar');
             if (!this.bar) return;
 
             onScroll(() => this.update());
+            window.addEventListener('resize', () => this.update());
+            this.update();
         },
 
         update() {
@@ -66,9 +72,7 @@
         }
     };
 
-    // ============================================
     // 代码复制功能
-    // ============================================
     const CodeCopy = {
         init() {
             this.addCopyButtons();
@@ -80,6 +84,7 @@
                 const pre = block.parentElement;
                 const button = document.createElement('button');
                 button.className = 'code-copy-btn';
+                button.type = 'button';
                 button.innerHTML = '复制';
                 button.setAttribute('data-code', block.textContent);
                 button.addEventListener('click', () => this.copyCode(button));
@@ -109,9 +114,7 @@
         }
     };
 
-    // ============================================
     // 文章目录（TOC）
-    // ============================================
     const TOC = {
         init() {
             this.container = document.getElementById('toc-container');
@@ -119,6 +122,7 @@
 
             this.toggle = this.container.querySelector('.toc-toggle');
             this.list = this.container.querySelector('.toc-list');
+            if (!this.list || !this.toggle) return;
             
             if (this.toggle) {
                 this.toggle.addEventListener('click', () => this.toggleTOC());
@@ -150,7 +154,7 @@
             onScroll(() => {
                 let current = '';
                 headings.forEach(heading => {
-                    const headingTop = heading.offsetTop - 100;
+                    const headingTop = heading.getBoundingClientRect().top + window.scrollY - 100;
                     if (window.pageYOffset >= headingTop) {
                         current = heading.getAttribute('id');
                     }
@@ -173,7 +177,7 @@
                     const targetId = link.getAttribute('href').substring(1);
                     const target = document.getElementById(targetId);
                     if (target) {
-                        const offsetTop = target.offsetTop - 80;
+                        const offsetTop = target.getBoundingClientRect().top + window.scrollY - 80;
                         window.scrollTo({
                             top: offsetTop,
                             behavior: 'smooth'
@@ -184,9 +188,7 @@
         }
     };
 
-    // ============================================
     // 分享按钮 - 复制链接
-    // ============================================
     const ShareButtons = {
         init() {
             const copyButtons = document.querySelectorAll('.share-copy');
@@ -210,9 +212,7 @@
         }
     };
 
-    // ============================================
     // 移动端菜单
-    // ============================================
     const MobileMenu = {
         init() {
             this.toggle = document.querySelector('.mobile-menu-toggle');
@@ -308,11 +308,9 @@
         }
     };
 
-    // ============================================
     // 明暗模式切换（auto → dark → light → auto）
     // 初始明暗由 <head> 内联脚本按 localStorage 决定，
     // 这里只负责循环切换并把选择写回 localStorage。
-    // ============================================
     const ThemeToggle = {
         MODES: ['auto', 'dark', 'light'],
 
@@ -324,18 +322,24 @@
             this.buttons.forEach(btn => {
                 btn.addEventListener('click', () => this.cycle());
             });
+            if (window.matchMedia) {
+                window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+                    if (this.current() === 'auto') {
+                        this.apply('auto');
+                        this.syncButtons();
+                    }
+                });
+            }
         },
 
         current() {
-            const mode = localStorage.getItem('themeMode');
+            const mode = document.documentElement.getAttribute('data-theme-mode') || preferences.get('themeMode');
             return this.MODES.indexOf(mode) >= 0 ? mode : 'auto';
         },
 
         cycle() {
             const next = this.MODES[(this.MODES.indexOf(this.current()) + 1) % this.MODES.length];
-            try {
-                localStorage.setItem('themeMode', next);
-            } catch (e) {}
+            preferences.set('themeMode', next);
             this.apply(next);
             this.syncButtons();
         },
@@ -361,9 +365,7 @@
         }
     };
 
-    // ============================================
     // 字号调节
-    // ============================================
     const FontSize = {
         init() {
             this.controls = document.querySelector('.font-size-controls');
@@ -376,8 +378,8 @@
 
             if (!this.content) return;
 
-            const saved = parseInt(localStorage.getItem('fontSize'), 10);
-            this.currentSize = saved || Math.round(parseFloat(getComputedStyle(this.content).fontSize)) || 16;
+            const saved = parseInt(preferences.get('fontSize'), 10);
+            this.currentSize = Math.max(12, Math.min(24, saved || Math.round(parseFloat(getComputedStyle(this.content).fontSize)) || 16));
             this.applySize();
 
             this.decreaseBtn.addEventListener('click', () => this.changeSize(-1));
@@ -387,13 +389,13 @@
 
         changeSize(delta) {
             this.currentSize = Math.max(12, Math.min(24, this.currentSize + delta));
-            localStorage.setItem('fontSize', this.currentSize);
+            preferences.set('fontSize', this.currentSize);
             this.applySize();
         },
 
         resetSize() {
             this.currentSize = 16;
-            localStorage.setItem('fontSize', this.currentSize);
+            preferences.set('fontSize', this.currentSize);
             this.applySize();
         },
 
@@ -402,27 +404,26 @@
         }
     };
 
-    // ============================================
     // 阅读模式
-    // ============================================
     const ReadingMode = {
         init() {
             this.toggle = document.querySelector('.reading-mode-toggle');
             if (!this.toggle) return;
 
+            document.body.classList.toggle('reading-mode', preferences.get('readingMode') === '1');
+            this.toggle.setAttribute('aria-pressed', String(document.body.classList.contains('reading-mode')));
             this.toggle.addEventListener('click', () => this.toggleMode());
         },
 
         toggleMode() {
             document.body.classList.toggle('reading-mode');
             const isReadingMode = document.body.classList.contains('reading-mode');
-            localStorage.setItem('readingMode', isReadingMode ? '1' : '0');
+            preferences.set('readingMode', isReadingMode ? '1' : '0');
+            this.toggle.setAttribute('aria-pressed', String(isReadingMode));
         }
     };
 
-    // ============================================
     // 图片灯箱
-    // ============================================
     const Lightbox = {
         init() {
             this.images = document.querySelectorAll('.entry-content img[data-lightbox]');
@@ -469,9 +470,7 @@
         }
     };
 
-    // ============================================
     // 社交二维码弹层（QQ / 微信）
-    // ============================================
     const SocialContact = {
         popover: null,
         trigger: null,
@@ -589,9 +588,7 @@
         }
     };
 
-    // ============================================
     // 发布热力图：悬停 / 点击格子查看当天文章
-    // ============================================
     const Heatmap = {
         init() {
             this.figure = document.querySelector('.post-heatmap');
@@ -787,9 +784,7 @@
         }
     };
 
-    // ============================================
     // 站点稳定运行时间（每秒刷新）
-    // ============================================
     const SiteUptime = {
         init() {
             this.el = document.querySelector('[data-site-uptime]');
@@ -835,11 +830,9 @@
         }
     };
 
-    // ============================================
     // 浏览量 / 来源上报
     // 页面缓存插件不会执行 PHP，所以这里用浏览器端上报，
     // 只发送文章 ID 和首次进入的 referrer。
-    // ============================================
     const Tracker = {
         init() {
             const config = window.syhStats;
@@ -919,9 +912,7 @@
         }
     };
 
-    // ============================================
     // 统计页
-    // ============================================
     const Stats = {
         init() {
             this.root = document.querySelector('[data-stats-page]');
@@ -1236,9 +1227,7 @@
         }
     };
 
-    // ============================================
     // 侧栏子菜单：点击箭头折叠/展开
-    // ============================================
     const SidebarSubmenu = {
         init() {
             document.querySelectorAll('.submenu-toggle').forEach((toggle) => {
@@ -1260,9 +1249,7 @@
         }
     };
 
-    // ============================================
     // 初始化所有模块
-    // ============================================
     document.addEventListener('DOMContentLoaded', () => {
         BackToTop.init();
         ReadingProgress.init();
@@ -1284,13 +1271,16 @@
         // 平滑滚动到锚点
         document.querySelectorAll('a[href^="#"]').forEach(anchor => {
             anchor.addEventListener('click', function (e) {
+                if (e.defaultPrevented) return;
                 const href = this.getAttribute('href');
                 if (href === '#' || href.length <= 1) return;
                 
-                const target = document.querySelector(href);
+                let id;
+                try { id = decodeURIComponent(href.slice(1)); } catch (error) { return; }
+                const target = document.getElementById(id);
                 if (target) {
                     e.preventDefault();
-                    const offsetTop = target.offsetTop - 80;
+                    const offsetTop = target.getBoundingClientRect().top + window.scrollY - 80;
                     window.scrollTo({
                         top: offsetTop,
                         behavior: 'smooth'

@@ -24,7 +24,7 @@ $icp          = (string) setting('icp_record_number', '');
 $icpUrl       = (string) setting('icp_record_url', '');
 $psb          = (string) setting('psb_record_number', '');
 $psbUrl       = (string) setting('psb_record_url', '');
-$jsVer        = is_file(SYH_ROOT . '/public/assets/site.js') ? (string) filemtime(SYH_ROOT . '/public/assets/site.js') : '1';
+$jsVer        = asset_version('assets/site.js');
 $postId       = isset($GLOBALS['syh_post']['id']) ? (int) $GLOBALS['syh_post']['id'] : 0;
 $isPost       = isset($GLOBALS['syh_post']['type']) && $GLOBALS['syh_post']['type'] === 'post';
 if (!$isPost) {
@@ -152,8 +152,8 @@ $mascot       = mascot_config();
 
 <?php $mascotType = (string) setting('mascot_type', 'whale'); ?>
 <?php if ($mascotType === 'live2d' && $mascot): ?>
-<?php $mascotVer = is_file(SYH_ROOT . '/public/assets/mascot.js') ? (string) filemtime(SYH_ROOT . '/public/assets/mascot.js') : '1'; ?>
-<?php $live2dVer = is_file(SYH_ROOT . '/public/assets/live2d.js') ? (string) filemtime(SYH_ROOT . '/public/assets/live2d.js') : '1'; ?>
+<?php $mascotVer = asset_version('assets/mascot.js'); ?>
+<?php $live2dVer = asset_version('assets/live2d.js'); ?>
 <aside id="mascot" class="mascot mascot-size-<?= e($mascot['size']) ?>" aria-label="看板娘"
        data-size="<?= e($mascot['size']) ?>"
        data-mobile="<?= $mascot['mobile'] ? '1' : '0' ?>"
@@ -197,15 +197,15 @@ $mascot       = mascot_config();
 <?php
 // 鲸鱼娘看板娘（MIT，来源见 /assets/whale/SOURCE.txt）。
 // 她的台词/姿态状态机在 whale-moe-core.js，渲染在 dsh-whale-moe.js，素材在 /assets/whale/generated/。
-$whaleJsVer   = is_file(SYH_ROOT . '/public/assets/whale/dsh-whale-moe.js') ? (string) filemtime(SYH_ROOT . '/public/assets/whale/dsh-whale-moe.js') : '1';
-$whaleCoreVer = is_file(SYH_ROOT . '/public/assets/whale/whale-moe-core.js') ? (string) filemtime(SYH_ROOT . '/public/assets/whale/whale-moe-core.js') : '1';
-$whaleCssVer  = is_file(SYH_ROOT . '/public/assets/whale/dsh-whale-moe.css') ? (string) filemtime(SYH_ROOT . '/public/assets/whale/dsh-whale-moe.css') : '1';
+$whaleJsVer   = asset_version('assets/whale/dsh-whale-moe.js');
+$whaleCoreVer = asset_version('assets/whale/whale-moe-core.js');
+$whaleCssVer  = asset_version('assets/whale/dsh-whale-moe.css');
 ?>
 <link rel="stylesheet" href="/assets/whale/dsh-whale-moe.css?v=<?= e($whaleCssVer) ?>">
 <script src="/assets/whale/whale-moe-core.js?v=<?= e($whaleCoreVer) ?>"></script>
 <script src="/assets/whale/dsh-whale-moe.js?v=<?= e($whaleJsVer) ?>" defer></script>
 <script>
-// 点她一下 = 打开右下的 AI 助手，等于跟她说话；再点一次收起
+// 点击形象切换问答面板。
 document.addEventListener('click', function (e) {
   var frame = e.target.closest && e.target.closest('[data-dsh-whale-frame]');
   if (!frame) return;
@@ -215,10 +215,9 @@ document.addEventListener('click', function (e) {
 </script>
 <?php endif; ?>
 <?php if (function_exists('ai_enabled') && ai_enabled()): ?>
-<!-- ============ 站内 AI 助手（后台可关；问题不落库） ============ -->
+<!-- 站内问答 -->
 <style>
-/* 全部用站点自己的设计变量（--primary / --radius / --shadow / --border），
-   这样换主题、切深色都会自动跟着变，不会像贴上去的野组件。 */
+/* 使用站点主题变量，适配配色和深色模式。 */
 #ai-fab{position:fixed;right:190px;bottom:32px;z-index:900;display:inline-flex;align-items:center;justify-content:center;
   width:40px;height:40px;padding:0;border-radius:var(--radius-full);border:1px solid var(--border);
   background:var(--bg-card);color:var(--text-secondary);cursor:pointer;
@@ -237,8 +236,7 @@ document.addEventListener('click', function (e) {
   border-radius:20px 20px 6px 20px;overflow:visible;box-shadow:var(--shadow-lg);
   opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .25s cubic-bezier(.4,0,.2,1),transform .25s cubic-bezier(.4,0,.2,1)}
 #ai-panel[data-open="1"]{opacity:1;transform:none;pointer-events:auto}
-/* 右下角收窄，像从她那边说出来的气泡 */
-/* 尾巴：指向她的头顶，像个真正在说话的对话框 */
+/* 对话面板气泡 */
 #ai-panel::after{content:"";position:absolute;right:34px;bottom:-7px;width:13px;height:13px;
   background:var(--bg-card-solid,#fff);border-right:1px solid var(--border);border-bottom:1px solid var(--border);
   transform:rotate(45deg);border-radius:0 0 3px 0}
@@ -291,8 +289,7 @@ document.addEventListener('click', function (e) {
 .ai-send svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ai-tip{font-size:.68rem;color:var(--text-muted);text-align:center;padding:0 0 .55rem}
 
-/* 让她真的“活”起来：原版只有 3px 呼吸位移，博客没有宿主事件，看着像张静图。
-   这里用自己的关键帧（呼吸 + 轻微左右摆动 + 偶尔歪头），用 !important 盖过她的规则。 */
+/* 浮动形象的轻微摆动效果。 */
 [data-dsh-whale-root] [data-dsh-whale-frame]{
   transform-origin: 50% 92%;
   animation: syhWhaleSway 7.2s ease-in-out infinite !important;
@@ -310,12 +307,12 @@ document.addEventListener('click', function (e) {
   [data-dsh-whale-root] [data-dsh-whale-frame]{animation: none !important}
 }
 
-/* 游戏页：她要盖在游戏上，直接不显示（正文里也没有遮挡） */
+/* 游戏页不显示浮动组件。 */
 body.page-template-page-game [data-dsh-whale-root],
 body.page-template-page-game #ai-fab,
 body.page-template-page-game #ai-panel { display: none !important; }
 
-/* 手机：同一个气泡，贴边显示；鲸鱼娘缩小到右下角 */
+/* 小屏布局。 */
 @media (max-width: 768px){
   #ai-fab{right:118px;bottom:26px;width:36px;height:36px}
   #ai-panel{right:10px;left:auto;bottom:186px;width:min(94vw,350px);height:min(66vh,470px);border-radius:16px}
