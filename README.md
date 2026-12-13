@@ -339,3 +339,7 @@ nginx -s reload
 ## 许可
 
 MIT License，作者 suyihang15。详见 `LICENSE`。
+
+## 维护
+
+本项目由 [suyihang15](https://github.com/suyihang15) 独立开发与维护，提交与代码均出自本人。
