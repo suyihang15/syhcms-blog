@@ -70,6 +70,32 @@ $notifyTo = $value('notify_email') !== '' ? $value('notify_email') : Mailer::rec
             </div>
         </div>
 
+        <div class="admin-panel" id="memorial">
+            <div class="admin-panel-head"><div><h2>纪念日（公祭日）</h2><p>开启后全站变黑白，首次访问会弹出提示。默认每年 12-13 自动生效。</p></div></div>
+            <div class="admin-form">
+                <label class="admin-check">
+                    <input type="checkbox" name="memorial_enabled" value="1"<?= (string) setting('memorial_enabled', '0') === '1' ? ' checked' : '' ?>>
+                    <span>启用纪念日模式（全站黑白 + 弹窗）</span>
+                </label>
+                <div class="admin-form-grid-2">
+                    <div class="admin-form-row">
+                        <label for="memorial_mode">生效方式</label>
+                        <select class="admin-select" id="memorial_mode" name="memorial_mode">
+                            <option value="auto"<?= (string) setting('memorial_mode', 'auto') === 'auto' ? ' selected' : '' ?>>按日期自动（推荐）</option>
+                            <option value="always"<?= (string) setting('memorial_mode', 'auto') === 'always' ? ' selected' : '' ?>>一直显示，直到手动关闭</option>
+                        </select>
+                    </div>
+                    <?php $text('memorial_dates', '每年生效日期', '格式 MM-DD，多个用逗号，如 12-13,04-04。填了下面的时间区间后，这一项不生效。', 'text', '12-13'); ?>
+                </div>
+                <div class="admin-form-grid-2">
+                    <?php $text('memorial_from', '开始时间（可选）', '到点自动变黑白，例如 2026-12-13T00:00。', 'datetime-local'); ?>
+                    <?php $text('memorial_to', '结束时间（可选）', '过点自动恢复彩色，例如 2026-12-14T00:00。', 'datetime-local'); ?>
+                </div>
+                <?php $text('memorial_title', '弹窗标题', '例如：国家公祭日', 'text', '国家公祭日'); ?>
+                <?php $textarea('memorial_text', '弹窗内容', '支持换行，一两句就够。', 90); ?>
+            </div>
+        </div>
+
         <div class="admin-panel">
             <div class="admin-panel-head"><div><h2>外观与首页</h2><p>Logo、图标、配色与首页封面已移至独立的外观页面。</p></div></div>
             <div class="admin-form">

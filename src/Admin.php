@@ -1298,10 +1298,11 @@ final class Admin
             'links_page_intro', 'links_page_apply_title', 'links_page_apply_content', 'links_page_apply_contact', 'links_page_site_intro',
             'icp_record_number', 'icp_record_url', 'psb_record_number', 'psb_record_url',
             'smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user', 'smtp_from', 'smtp_from_name', 'notify_email',
+            'memorial_mode', 'memorial_dates', 'memorial_from', 'memorial_to', 'memorial_title', 'memorial_text',
             'ai_base', 'ai_model', 'ai_daily_limit', 'ai_timeout', 'ai_max_tokens', 'mascot_type',
             'ai_name', 'ai_owner', 'ai_persona', 'ai_greeting', 'ai_chips', 'ai_temperature',
         ];
-        $bools = ['comment_moderation', 'comment_whitelist', 'require_name_email', 'mail_enabled', 'commenter_notify', 'live2d_enabled', 'live2d_mobile', 'live2d_bubble', 'ai_enabled', 'ai_mod_comment', 'ai_mod_link', 'link_request_open', 'ai_cache', 'ai_show_refs'];
+        $bools = ['comment_moderation', 'comment_whitelist', 'require_name_email', 'mail_enabled', 'commenter_notify', 'live2d_enabled', 'live2d_mobile', 'live2d_bubble', 'ai_enabled', 'ai_mod_comment', 'ai_mod_link', 'link_request_open', 'ai_cache', 'ai_show_refs', 'memorial_enabled'];
         if ($method === 'POST') {
             Auth::verifyCsrf();
             foreach ($fields as $key) {

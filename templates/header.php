@@ -114,7 +114,38 @@ $statDays     = intdiv(max(0, time() - site_launch_ts()), 86400);
     <style id="syh-theme-inline-css"><?= $inlineCss ?></style>
     <?php endif; ?>
 </head>
-<body class="<?= e($bodyClass) ?>">
+<?php $memorialOn = memorial_active(); if ($memorialOn) { $bodyClass .= ' memorial-mode'; } ?>
+<body class="<?= e(trim($bodyClass)) ?>">
+<?php if ($memorialOn): ?>
+<div class="memorial-modal" id="memorial-modal" hidden>
+    <div class="memorial-card" role="dialog" aria-modal="true" aria-labelledby="memorial-title">
+        <div class="memorial-flag"></div>
+        <h2 id="memorial-title"><?= e((string) setting('memorial_title', '国家公祭日')) ?></h2>
+        <p><?= nl2br(e((string) setting('memorial_text', '铭记历史，缅怀先烈，珍爱和平。'))) ?></p>
+        <button type="button" class="memorial-btn" id="memorial-close">铭记</button>
+    </div>
+</div>
+<script>
+(function(){
+  try {
+    if (sessionStorage.getItem('memorialSeen') === '1') return;
+  } catch (e) {}
+  var m = document.getElementById('memorial-modal');
+  if (!m) return;
+  // body 上有 filter，会让 position:fixed 以 body 为参照系，这里挪到 html 下
+  document.documentElement.appendChild(m);
+  m.hidden = false;
+  document.documentElement.style.overflow = 'hidden';
+  function close(){
+    m.hidden = true;
+    document.documentElement.style.overflow = '';
+    try { sessionStorage.setItem('memorialSeen', '1'); } catch (e) {}
+  }
+  document.getElementById('memorial-close').addEventListener('click', close);
+  m.addEventListener('click', function(e){ if (e.target === m) close(); });
+})();
+</script>
+<?php endif; ?>
 <a class="skip-link screen-reader-text" href="#content">跳到主要内容</a>
 <div class="reading-progress-bar"></div>
 <div class="site-wrapper">

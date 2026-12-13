@@ -41,6 +41,34 @@ function set_option(string $name, mixed $value): void
     $GLOBALS['__syh_options'][$name] = (string) $value;
 }
 
+function memorial_active(): bool
+{
+    if ((string) setting('memorial_enabled', '0') !== '1') {
+        return false;
+    }
+    if ((string) setting('memorial_mode', 'auto') === 'always') {
+        return true;
+    }
+    // 1) 优先级最高：后台填写的开始/结束时间（精确到分钟）
+    $from = trim((string) setting('memorial_from', ''));
+    $to   = trim((string) setting('memorial_to', ''));
+    if ($from !== '' || $to !== '') {
+        $now  = time();
+        $fromTs = $from !== '' ? strtotime($from) : null;
+        $toTs   = $to !== '' ? strtotime($to) : null;
+        if ($fromTs !== false && $fromTs !== null && $now < $fromTs) {
+            return false;
+        }
+        if ($toTs !== false && $toTs !== null && $now >= $toTs) {
+            return false;
+        }
+        return true;
+    }
+    // 2) 没填时间：按每年固定日期（MM-DD）判断
+    $dates = array_filter(array_map('trim', explode(',', (string) setting('memorial_dates', '12-13'))));
+    return in_array(date('m-d'), $dates, true);
+}
+
 function setting(string $name, mixed $default = ''): mixed
 {
     return opt($name, $default);
