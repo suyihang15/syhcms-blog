@@ -343,3 +343,43 @@ MIT License，作者 suyihang15。详见 `LICENSE`。
 ## 维护
 
 本项目由 [suyihang15](https://github.com/suyihang15) 独立开发与维护，提交与代码均出自本人。
+
+## 第三方插件（WordPress 基础兼容）
+
+管理员进入「后台 → 站点 → 插件管理」（`/admin/plugins/`），上传 ZIP 后点击启用。
+ZIP 内必须包含一个插件目录，目录内 PHP 入口文件使用 WordPress 标准插件头：
+
+```php
+<?php
+/*
+Plugin Name: My Plugin
+Version: 1.0.0
+Description: 在文章末尾添加文字
+*/
+defined('ABSPATH') || exit;
+add_filter('the_content', function ($html) {
+    return $html . '<p>感谢阅读！</p>';
+});
+```
+
+也可以手动上传到 `data/plugins/my-plugin/main.php`，刷新插件管理页后启用。
+插件保存在 public 目录外，安装后默认停用，不覆盖同名插件。
+ZIP 上传需要 PHP zip 扩展，限制为压缩 20 MB、解压 50 MB、2000 个文件。
+插件以 PHP 代码运行，应仅由管理员安装可信来源的代码。
+
+当前兼容 API：`add_action`、`add_filter`、`remove_action`、`remove_filter`、
+`do_action`、`apply_filters`、`register_activation_hook`、`plugin_basename`、
+`plugin_dir_path`、`is_admin`、`current_user_can`（有限权限映射）、`esc_html`、
+`esc_attr`、`__`、`_e`、`home_url`、`get_option`、`update_option`、`delete_option`。
+自动触发 `plugins_loaded`、`init`、`wp_head`、`wp_footer`、`the_content`。
+插件选项使用独立命名空间，不会覆盖博客自身设置。
+
+这不是完整 WordPress 内核，不保证任意 WordPress 插件直接运行。
+依赖 `$wpdb`、文章/用户模型、REST API、短代码、资源队列、计划任务、
+WordPress 后台菜单等能力的插件需要单独适配。
+停用只更新启用状态，不执行停用或卸载回调，不删除插件文件或数据。
+如果插件导致站点出错，直接访问 `/admin/plugins/`；此页跳过插件加载，可用于恢复。
+插件入口加载时抛出可捕获异常会自动停用并写入 PHP 错误日志；运行期回调错误需要手动停用。
+
+参考：[WordPress 插件基础](https://developer.wordpress.org/plugins/plugin-basics/)。
+验证基础插件行为：`php tests/plugins.php`。

@@ -295,7 +295,7 @@ function content_html(string $html): string
     // 剥离 Word 粘贴带入的 <font face="..."> 字体标签，让全文字体统一
     $html = preg_replace('/<\/?font\b[^>]*>/i', '', $html) ?? $html;
 
-    return $html;
+    return (string) apply_filters('the_content', $html);
 }
 
 function content_with_toc(string $html): string

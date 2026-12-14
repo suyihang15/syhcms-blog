@@ -495,5 +495,6 @@ body.page-template-page-game #ai-panel { display: none !important; }
     'postId'        => $postId,
 ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>;</script>
 <script src="/assets/site.js?v=<?= e($jsVer) ?>"></script>
+<?php do_action('wp_footer'); ?>
 </body>
 </html>

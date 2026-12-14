@@ -145,6 +145,9 @@ final class Admin
             case 'profile':
                 $this->profile($method);
                 break;
+            case 'plugins':
+                $this->plugins($method);
+                break;
             case 'code':
                 $this->code($segments, $method);
                 break;
@@ -1208,6 +1211,43 @@ final class Admin
             'rows'           => DB::all('SELECT * FROM links ORDER BY grp, sort, id'),
             'requests'       => DB::all("SELECT * FROM link_requests WHERE status = 'pending' ORDER BY id DESC LIMIT 30"),
             'edit'           => $edit,
+        ]);
+    }
+
+    private function plugins(string $method): void
+    {
+        if (!Auth::can('admin')) {
+            http_response_code(403);
+            exit('没有权限');
+        }
+        if ($method === 'POST') {
+            Auth::verifyCsrf();
+            try {
+                $action = (string) ($_POST['action'] ?? '');
+                if ($action === 'install') {
+                    $upload = $_FILES['plugin'] ?? [];
+                    if (($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK
+                        || !is_uploaded_file($upload['tmp_name'] ?? '')) {
+                        throw new RuntimeException('上传失败，请检查文件大小和服务器上传限制。');
+                    }
+                    Plugins::install($upload['tmp_name']);
+                } else {
+                    Plugins::change((string) ($_POST['plugin'] ?? ''), $action);
+                }
+                flash('success', '插件操作已完成。');
+            } catch (Throwable $error) {
+                flash('error', '插件操作失败：' . $error->getMessage());
+            }
+            redirect(admin_url('plugins/'));
+        }
+        if ($method !== 'GET') {
+            http_response_code(405);
+            return;
+        }
+        $this->view('plugins', [
+            'title' => '插件管理', 'currentSection' => 'plugins',
+            'plugins' => Plugins::all(), 'active' => Plugins::active(),
+            'errors' => Plugins::$errors,
         ]);
     }
 

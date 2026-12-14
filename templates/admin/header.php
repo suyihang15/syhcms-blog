@@ -44,6 +44,7 @@ $navGroups = [
         'users'      => ['用户', admin_url('users/')],
         'appearance' => ['外观', admin_url('appearance/')],
         'settings'   => ['站点设置', admin_url('settings/')],
+        'plugins'    => ['插件管理', admin_url('plugins/')],
         'code'       => ['源码编辑', admin_url('code/')],
         'profile'    => ['个人资料', admin_url('profile/')],
     ],
@@ -54,6 +55,7 @@ if (!Auth::can('admin')) {
         $navGroups['站点']['users'],
         $navGroups['站点']['appearance'],
         $navGroups['站点']['settings'],
+        $navGroups['站点']['plugins'],
         $navGroups['站点']['code']
     );
 }

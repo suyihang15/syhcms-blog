@@ -14,6 +14,8 @@ require SYH_ROOT . '/src/Mailer.php';
 require SYH_ROOT . '/src/App.php';
 require SYH_ROOT . '/src/Frontend.php';
 require SYH_ROOT . '/src/Admin.php';
+require SYH_ROOT . '/src/Plugins.php';
+require SYH_ROOT . '/src/WordPressCompat.php';
 
 date_default_timezone_set((string) (SYH_CONFIG['timezone'] ?? 'Asia/Shanghai'));
 

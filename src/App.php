@@ -11,6 +11,8 @@ final class App
         header('X-Frame-Options: SAMEORIGIN');
         header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
 
+        Plugins::boot();
+
         $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
         $raw    = (string) (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/');
         $trimmed = trim(rawurldecode($raw), '/');

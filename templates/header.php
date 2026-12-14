@@ -102,6 +102,7 @@ $statDays     = intdiv(max(0, time() - site_launch_ts()), 86400);
     <?php $inlineCss = theme_inline_css(); if ($inlineCss !== ''): ?>
     <style id="syh-theme-inline-css"><?= $inlineCss ?></style>
     <?php endif; ?>
+<?php do_action('wp_head'); ?>
 </head>
 <?php $memorialOn = memorial_active(); if ($memorialOn) { $bodyClass .= ' memorial-mode'; } ?>
 <body class="<?= e(trim($bodyClass)) ?>">
