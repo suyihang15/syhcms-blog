@@ -1,6 +1,6 @@
 <?php
-// 个人简历页：简介 + 成长时间线 + GitHub 仓库 + Steam 游戏记录 + 成就徽章。
-// 内容都在 后台 → 站点设置 → 个人简历 里改，这里只管展示。
+// 个人简历页：简介 + 时间线 + GitHub 仓库 + Steam 游戏 + 成就。
+// 数据在 后台 → 站点设置 → 个人简历页 里填，这里只做展示。
 /** @var array $page */
 
 $pfName   = trim((string) setting('profile_name')) ?: site_name();
@@ -13,8 +13,29 @@ $pfSkills = array_filter(array_map('trim', explode(',', (string) setting('profil
 $ghUser   = trim((string) setting('profile_github_user'));
 $steamId  = trim((string) setting('profile_steam_id'));
 $steamKey = trim((string) setting('profile_steam_key'));
+$accent   = trim((string) setting('profile_accent'));
+$accent   = preg_match('/^#[0-9a-fA-F]{3,8}$/', $accent) ? $accent : '';
+$steamCount = (int) setting('profile_steam_count', '12');
+if ($steamCount < 1) {
+    $steamCount = 12; // 后台留空时照默认的来
+}
+$steamStyle = (string) setting('profile_steam_style', 'list') === 'grid' ? 'grid' : 'list';
+$show = [
+    'about'    => (string) setting('profile_show_about', '1') === '1',
+    'timeline' => (string) setting('profile_show_timeline', '1') === '1',
+    'steam'    => (string) setting('profile_show_steam', '1') === '1',
+    'github'   => (string) setting('profile_show_github', '1') === '1',
+    'achv'     => (string) setting('profile_show_achv', '1') === '1',
+];
+$titles = [
+    'about'    => trim((string) setting('profile_sec_about', '关于我')) ?: '关于我',
+    'timeline' => trim((string) setting('profile_sec_timeline', '一路走来')) ?: '一路走来',
+    'steam'    => trim((string) setting('profile_sec_steam', '游戏时间')) ?: '游戏时间',
+    'github'   => trim((string) setting('profile_sec_github', '开源项目')) ?: '开源项目',
+    'achv'     => trim((string) setting('profile_sec_achv', '一些成就')) ?: '一些成就',
+];
 
-// 时间线/成就：一行一条，用竖线分列 —— 年份|标题|描述|类别
+// 时间线/成就：一行一条，竖线分列
 $readLines = static function (string $text, int $cols): array {
     $out = [];
     foreach (preg_split('/\r?\n/', $text) as $line) {
@@ -33,7 +54,7 @@ $timeline     = $readLines((string) setting('profile_timeline'), 4);
 $achievements = $readLines((string) setting('profile_achievements'), 3);
 usort($timeline, static fn($a, $b) => strcmp($b[0], $a[0]));
 
-// —— GitHub 仓库 ——
+// —— GitHub：公开仓库，缓存 1 小时 ——
 $ghList = [];
 if ($ghUser !== '') {
     $cache = SYH_ROOT . '/data/cache/profile-github-' . md5($ghUser) . '.json';
@@ -58,11 +79,12 @@ if ($ghUser !== '') {
         }
         usort($ghList, static fn($a, $b) => [$b['stargazers_count'], (string) $b['pushed_at']]
             <=> [$a['stargazers_count'], (string) $a['pushed_at']]);
-        $ghList = array_slice($ghList, 0, max(1, (int) setting('profile_github_count', '6')));
+        $ghCount = (int) setting('profile_github_count', '6');
+        $ghList = array_slice($ghList, 0, $ghCount > 0 ? $ghCount : 6);
     }
 }
 
-// —— Steam ——
+// —— Steam：API Key + SteamID64，缓存 1 小时 ——
 $steam = null;
 $steamGames = [];
 $steamTotal = 0;
@@ -70,7 +92,7 @@ if ($steamId !== '' && $steamKey !== '') {
     $cache = SYH_ROOT . '/data/cache/profile-steam-' . md5($steamId) . '.json';
     if (!is_file($cache) || time() - filemtime($cache) > 3600) {
         $get = static function (string $url): ?array {
-            $ctx = stream_context_create(['http' => ['timeout' => 8, 'ignore_errors' => true, 'header' => "User-Agent: syhcms-profile\r\n"]]);
+            $ctx = stream_context_create(['http' => ['timeout' => 10, 'ignore_errors' => true, 'header' => "User-Agent: syhcms-profile\r\n"]]);
             $body = @file_get_contents($url, false, $ctx);
             return is_string($body) ? json_decode($body, true) : null;
         };
@@ -78,13 +100,21 @@ if ($steamId !== '' && $steamKey !== '') {
             . '&steamids=' . rawurlencode($steamId));
         $own = $get('https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=' . rawurlencode($steamKey)
             . '&steamid=' . rawurlencode($steamId) . '&include_appinfo=1&include_played_free_games=1');
+        // 最近运行过的游戏，用来显示「最后运行」
+        $recent = $get('https://api.steampowered.com/IPlayerService/GetRecentlyPlayedGames/v1/?key=' . rawurlencode($steamKey)
+            . '&steamid=' . rawurlencode($steamId) . '&count=50');
+        $lastPlayed = [];
+        foreach (($recent['response']['games'] ?? []) as $rg) {
+            $lastPlayed[(int) $rg['appid']] = (int) $rg['rtime_last_played'];
+        }
         if ($sum && $own && isset($own['response']['games'])) {
             $games = $own['response']['games'];
             usort($games, static fn($a, $b) => (int) ($b['playtime_forever'] ?? 0) <=> (int) ($a['playtime_forever'] ?? 0));
             @file_put_contents($cache, json_encode([
                 'player' => $sum['response']['players'][0] ?? null,
                 'total'  => (int) ($own['response']['game_count'] ?? count($games)),
-                'games'  => array_slice($games, 0, 12),
+                'games'  => array_slice($games, 0, 60),
+                'last'   => $lastPlayed,
             ], JSON_UNESCAPED_UNICODE));
         }
     }
@@ -95,79 +125,103 @@ if ($steamId !== '' && $steamKey !== '') {
         $steamTotal = (int) ($st['total'] ?? 0);
     }
 }
+$lastPlayed = $st['last'] ?? [];
+$steamGames = array_slice(array_filter($steamGames, static fn($g) => (int) ($g['playtime_forever'] ?? 0) > 0), 0, $steamCount);
 
 require SYH_ROOT . '/templates/header.php';
 ?>
 <style>
-/* 简历页样式：只用主题变量，明暗模式自动跟随 */
-.pf-hero{display:flex;gap:20px;align-items:center;flex-wrap:wrap;padding:26px;border-radius:var(--radius-lg);background:var(--bg-card-solid);border:1px solid var(--border);box-shadow:var(--shadow-sm);margin-bottom:8px}
-.pf-avatar,.pf-avatar-fallback{width:96px;height:96px;border-radius:50%;flex:none}
-.pf-avatar{object-fit:cover;border:2px solid var(--border)}
-.pf-avatar-fallback{display:flex;align-items:center;justify-content:center;font-size:2rem;font-weight:600;color:#fff;background:var(--primary)}
-.pf-hero-main{flex:1;min-width:220px}
-.pf-hero-name{margin:0;font-size:1.6rem;line-height:1.3}
-.pf-hero-title{margin:4px 0 10px;color:var(--text-muted);font-size:.92rem}
-.pf-hero-meta{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:.85rem;color:var(--text-secondary)}
-.pf-hero-meta a{color:inherit;text-decoration:none;border-bottom:1px dashed var(--border)}
-.pf-skills{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.pf-skill{padding:4px 12px;border-radius:var(--radius-full);font-size:.8rem;background:var(--primary-light);color:var(--primary)}
-.pf-section{margin:32px 0 0}
-.pf-section h2{font-size:1.15rem;margin:0 0 16px;display:flex;align-items:center;gap:10px}
-.pf-section h2::before{content:"";width:4px;height:18px;border-radius:2px;background:var(--primary)}
-.pf-intro{color:var(--text-secondary);line-height:1.9;white-space:pre-line}
+.pf{--pf-accent:<?= $accent !== '' ? $accent : 'var(--primary)' ?>}
+.pf-top{margin-bottom:6px}
+.pf-name{margin:0 0 6px;font-size:1.7rem;line-height:1.3;font-weight:600;letter-spacing:-.015em}
+.pf-title{margin:0 0 10px;color:var(--text-muted);font-size:.95rem}
+.pf-meta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.85rem;color:var(--text-muted)}
+.pf-meta a{color:var(--text-secondary);text-decoration:none;border-bottom:1px solid var(--border)}
+.pf-meta a:hover{color:var(--pf-accent);border-color:var(--pf-accent)}
+.pf-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.pf-sec{margin:34px 0 0}
+.pf-sec h2{font-size:1.2rem;font-weight:600;letter-spacing:-.01em;margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.pf-lede{color:var(--text-secondary);line-height:1.9;white-space:pre-line;margin:0}
 
-/* 时间线 */
-.pf-timeline{position:relative;padding-left:26px;margin:0;list-style:none}
-.pf-timeline::before{content:"";position:absolute;left:7px;top:6px;bottom:6px;width:2px;background:var(--border)}
-.pf-tl-item{position:relative;padding:0 0 22px 6px}
+/* 时间线：细线 + 小点，年份用等宽字体 */
+.pf-timeline{position:relative;padding-left:22px;margin:0;list-style:none}
+.pf-timeline::before{content:"";position:absolute;left:4px;top:9px;bottom:9px;width:1px;background:var(--border)}
+.pf-tl-item{position:relative;padding:0 0 20px 4px}
 .pf-tl-item:last-child{padding-bottom:0}
-.pf-tl-item::before{content:"";position:absolute;left:-24px;top:5px;width:12px;height:12px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 3px var(--bg-card-solid)}
+.pf-tl-item::before{content:"";position:absolute;left:-21px;top:8px;width:7px;height:7px;border-radius:50%;background:var(--pf-accent)}
 .pf-tl-item[data-type="游戏"]::before{background:#e0562f}
 .pf-tl-item[data-type="生活"]::before{background:#2e9e6b}
 .pf-tl-item[data-type="工作"]::before{background:#8a63d2}
-.pf-tl-year{font-weight:600;font-size:.95rem;margin-right:8px}
-.pf-tl-tag{font-size:.72rem;padding:1px 8px;border-radius:var(--radius-full);border:1px solid var(--border);color:var(--text-muted);margin-right:6px}
-.pf-tl-title{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px;margin:0 0 4px}
-.pf-tl-desc{margin:0;color:var(--text-secondary);font-size:.9rem;line-height:1.7}
+.pf-tl-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;margin:0 0 3px}
+.pf-tl-year{font-family:var(--font-mono);font-size:.78rem;color:var(--text-muted);letter-spacing:.02em}
+.pf-tl-head strong{font-size:.95rem;font-weight:600}
+.pf-tl-type{font-size:.75rem;color:var(--text-muted)}
+.pf-tl-desc{margin:0;color:var(--text-secondary);font-size:.88rem;line-height:1.75}
 
-/* GitHub 仓库 */
-.pf-repos{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
-.pf-repo{display:block;padding:16px;border-radius:var(--radius-sm);background:var(--bg-card-solid);border:1px solid var(--border);text-decoration:none;color:inherit;transition:.18s}
-.pf-repo:hover{border-color:var(--border-hover);box-shadow:var(--shadow-sm);transform:translateY(-2px)}
-.pf-repo-name{font-weight:600;color:var(--primary);margin:0 0 6px;font-size:.95rem;word-break:break-all}
-.pf-repo-desc{margin:0 0 10px;color:var(--text-secondary);font-size:.82rem;line-height:1.6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.pf-repo-meta{display:flex;gap:12px;font-size:.75rem;color:var(--text-muted)}
+/* GitHub：像归档列表那样一行一条 */
+.pf-repos{margin:0;padding:0;list-style:none}
+.pf-repo{display:flex;align-items:baseline;gap:12px;padding:10px;margin:0 -10px;border-radius:10px;text-decoration:none;color:inherit;transition:background .2s}
+.pf-repo:hover{background:var(--primary-light)}
+.pf-repo-name{font-size:.95rem;font-weight:600;color:var(--pf-accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-repo-desc{flex:1;min-width:0;font-size:.85rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-repo-meta{flex:none;font-family:var(--font-mono);font-size:.75rem;color:var(--text-muted);white-space:nowrap}
+.pf-repo-meta em{font-style:normal;color:var(--text-secondary)}
 
-/* Steam */
-.pf-steam{display:flex;gap:18px;flex-wrap:wrap;padding:20px;border-radius:var(--radius);background:var(--bg-card-solid);border:1px solid var(--border)}
-.pf-steam-user{display:flex;gap:14px;align-items:center;min-width:200px;flex:1}
-.pf-steam-user img{width:64px;height:64px;border-radius:50%;border:2px solid var(--border)}
-.pf-steam-name{font-weight:600;margin:0 0 4px}
-.pf-steam-sub{font-size:.82rem;color:var(--text-muted);margin:0}
-.pf-games{flex:1 1 100%;display:grid;gap:8px}
-.pf-game{display:flex;align-items:center;gap:10px;font-size:.85rem}
-.pf-game-name{flex:0 0 42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pf-game-bar{flex:1;height:6px;border-radius:3px;background:var(--primary-light);overflow:hidden}
-.pf-game-bar i{display:block;height:100%;background:var(--primary);border-radius:3px}
-.pf-game-hours{flex:none;width:70px;text-align:right;color:var(--text-muted);font-variant-numeric:tabular-nums}
+/* Steam：封面墙，卡片上只放封面，悬停才出名字和时长 */
+.pf-steam-who{display:flex;align-items:center;gap:12px;margin-bottom:14px;font-size:.85rem;color:var(--text-muted)}
+.pf-steam-who img{width:36px;height:36px;border-radius:50%}
+.pf-steam-who strong{color:var(--text);font-weight:600}
+.pf-steam-who a{margin-left:auto;color:var(--text-muted);text-decoration:none}
+.pf-steam-who a:hover{color:var(--pf-accent)}
+.pf-games{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:14px}
+.pf-game{position:relative;display:block;text-decoration:none;color:#fff;min-width:0;border-radius:8px;overflow:hidden;border:1px solid var(--border);background:var(--bg-secondary);transition:border-color .2s,transform .2s}
+.pf-game:hover{border-color:var(--border-hover);transform:translateY(-2px)}
+.pf-game-cover{display:block;aspect-ratio:2/3;overflow:hidden}
+.pf-game-cover img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s ease}
+.pf-game:hover .pf-game-cover img{transform:scale(1.05)}
+.pf-game::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 55%,rgba(0,0,0,.8) 100%);opacity:0;transition:opacity .2s;pointer-events:none}
+.pf-game-name{position:absolute;left:10px;right:10px;bottom:26px;z-index:1;font-size:.8rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .2s;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.pf-game-hours{position:absolute;left:10px;bottom:10px;z-index:1;font-family:var(--font-mono);font-size:.68rem;color:rgba(255,255,255,.85);opacity:0;transition:opacity .2s;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.pf-game:hover::after,.pf-game:hover .pf-game-name,.pf-game:hover .pf-game-hours{opacity:1}
+@media (hover:none){
+  .pf-game::after,.pf-game-name,.pf-game-hours{opacity:1}
+}
 
-/* 成就 */
-.pf-achv{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
-.pf-achv-item{padding:14px 16px;border-radius:var(--radius-sm);background:var(--bg-card-solid);border:1px dashed var(--border)}
-.pf-achv-year{font-size:.72rem;color:var(--primary);font-weight:600;letter-spacing:.05em}
-.pf-achv-title{margin:4px 0;font-weight:600;font-size:.92rem}
-.pf-achv-desc{margin:0;font-size:.8rem;color:var(--text-muted);line-height:1.6}
+/* 列表样式：照 Steam 库的样子，一行一款 */
+.pf-slist{display:grid;gap:10px}
+.pf-row{display:flex;align-items:center;gap:16px;padding:10px 14px 10px 10px;border-radius:var(--radius-sm);background:var(--bg-secondary);border:1px solid var(--border);text-decoration:none;color:inherit;transition:border-color .2s,background .2s,transform .2s}
+.pf-row:hover{border-color:var(--border-hover);background:var(--bg-card-solid);transform:translateY(-1px)}
+.pf-row img{flex:none;width:172px;height:80px;object-fit:cover;border-radius:8px;background:var(--bg-card-solid);border:1px solid var(--border)}
+.pf-row-info{min-width:0;flex:1}
+.pf-row-name{display:block;font-size:.95rem;font-weight:600;color:var(--text);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-row:hover .pf-row-name{color:var(--pf-accent)}
+.pf-row-meta{display:block;font-size:.78rem;color:var(--text-muted)}
+.pf-row-meta b{font-weight:600;color:var(--text-secondary);font-family:var(--font-mono)}
+@media (max-width:640px){
+  .pf-row{gap:12px}
+  .pf-row img{width:112px;height:52px}
+}
+
+/* 成就：也是列表，一行一条 */
+.pf-achv{margin:0;padding:0;list-style:none}
+.pf-achv li{display:flex;gap:14px;padding:12px 0;border-bottom:1px solid var(--border)}
+.pf-achv li:last-child{border-bottom:0;padding-bottom:0}
+.pf-achv-year{flex:none;width:3.4rem;font-family:var(--font-mono);font-size:.78rem;color:var(--pf-accent);padding-top:3px}
+.pf-achv-body{min-width:0}
+.pf-achv-title{font-size:.92rem;font-weight:600;margin:0 0 2px}
+.pf-achv-desc{font-size:.85rem;color:var(--text-muted);margin:0;line-height:1.7}
 
 @media (max-width:640px){
-  .pf-hero{padding:18px}
-  .pf-avatar,.pf-avatar-fallback{width:72px;height:72px}
-  .pf-game-name{flex-basis:50%}
-  .pf-game-hours{width:56px}
+  .pf-name{font-size:1.45rem}
+  .pf-games{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:14px 10px}
+  .pf-repo{flex-wrap:wrap;gap:2px 10px}
+  .pf-repo-desc{flex-basis:100%;order:3}
+  .pf-repo-meta{margin-left:auto}
 }
 </style>
 <main class="site-main" id="content">
     <div class="content-with-sidebar">
-        <div class="content-area">
+        <div class="content-area pf">
             <nav class="breadcrumbs" aria-label="面包屑导航">
                 <a href="/" class="breadcrumb-home">首页</a>
                 <span class="breadcrumb-sep">/</span>
@@ -175,49 +229,42 @@ require SYH_ROOT . '/templates/header.php';
             </nav>
 
             <article id="post-<?= (int) $page['id'] ?>" class="post page">
-                <div class="pf-hero">
-                    <?php if ($pfAvatar !== ''): ?>
-                    <img class="pf-avatar" src="<?= e($pfAvatar) ?>" alt="<?= e($pfName) ?>" loading="lazy">
-                    <?php else: ?>
-                    <div class="pf-avatar-fallback"><?= e(mb_substr($pfName, 0, 1)) ?></div>
-                    <?php endif; ?>
-                    <div class="pf-hero-main">
-                        <h1 class="pf-hero-name"><?= e($pfName) ?></h1>
-                        <?php if ($pfTitle !== ''): ?><p class="pf-hero-title"><?= e($pfTitle) ?></p><?php endif; ?>
-                        <div class="pf-hero-meta">
-                            <?php if ($pfLoc !== ''): ?><span><?= e($pfLoc) ?></span><?php endif; ?>
-                            <?php if ($pfMail !== ''): ?><span><a href="mailto:<?= e($pfMail) ?>"><?= e($pfMail) ?></a></span><?php endif; ?>
-                            <?php if ($ghUser !== ''): ?><span><a href="https://github.com/<?= e($ghUser) ?>" target="_blank" rel="noopener">GitHub / <?= e($ghUser) ?></a></span><?php endif; ?>
-                            <?php if ($steam !== null && !empty($steam['profileurl'])): ?><span><a href="<?= e((string) $steam['profileurl']) ?>" target="_blank" rel="noopener">Steam 主页</a></span><?php endif; ?>
-                        </div>
-                        <?php if ($pfSkills): ?>
-                        <div class="pf-skills">
-                            <?php foreach ($pfSkills as $skill): ?><span class="pf-skill"><?= e($skill) ?></span><?php endforeach; ?>
-                        </div>
-                        <?php endif; ?>
+                <header class="pf-top">
+                    <h1 class="pf-name"><?= e($pfName) ?></h1>
+                    <?php if ($pfTitle !== ''): ?><p class="pf-title"><?= e($pfTitle) ?></p><?php endif; ?>
+                    <div class="pf-meta">
+                        <?php if ($pfLoc !== ''): ?><span><?= e($pfLoc) ?></span><?php endif; ?>
+                        <?php if ($pfMail !== ''): ?><span><a href="mailto:<?= e($pfMail) ?>"><?= e($pfMail) ?></a></span><?php endif; ?>
+                        <?php if ($ghUser !== ''): ?><span><a href="https://github.com/<?= e($ghUser) ?>" target="_blank" rel="noopener">github.com/<?= e($ghUser) ?></a></span><?php endif; ?>
+                        <?php if ($steam !== null && !empty($steam['profileurl'])): ?><span><a href="<?= e((string) $steam['profileurl']) ?>" target="_blank" rel="noopener">Steam</a></span><?php endif; ?>
                     </div>
-                </div>
+                    <?php if ($pfSkills): ?>
+                    <div class="pf-tags">
+                        <?php foreach ($pfSkills as $skill): ?><span class="post-tag"><?= e($skill) ?></span><?php endforeach; ?>
+                    </div>
+                    <?php endif; ?>
+                </header>
 
-                <?php if ($pfIntro !== '' || trim((string) $page['content']) !== ''): ?>
-                <section class="pf-section">
-                    <h2>关于我</h2>
-                    <?php if ($pfIntro !== ''): ?><div class="pf-intro"><?= e($pfIntro) ?></div><?php endif; ?>
+                <?php if ($show['about'] && ($pfIntro !== '' || trim((string) $page['content']) !== '')): ?>
+                <section class="pf-sec">
+                    <h2><?= e($titles['about']) ?></h2>
+                    <?php if ($pfIntro !== ''): ?><p class="pf-lede"><?= e($pfIntro) ?></p><?php endif; ?>
                     <?php if (trim((string) $page['content']) !== ''): ?>
                     <div class="entry-content"><?= content_html((string) $page['content']) ?></div>
                     <?php endif; ?>
                 </section>
                 <?php endif; ?>
 
-                <?php if ($timeline): ?>
-                <section class="pf-section">
-                    <h2>一路走来</h2>
+                <?php if ($show['timeline'] && $timeline): ?>
+                <section class="pf-sec">
+                    <h2><?= e($titles['timeline']) ?></h2>
                     <ol class="pf-timeline">
-                        <?php foreach ($timeline as [$year, $title, $desc, $type]): ?>
+                        <?php foreach ($timeline as [$year, $tlTitle, $desc, $type]): ?>
                         <li class="pf-tl-item" data-type="<?= e($type) ?>">
-                            <p class="pf-tl-title">
+                            <p class="pf-tl-head">
                                 <span class="pf-tl-year"><?= e($year) ?></span>
-                                <?php if ($type !== ''): ?><span class="pf-tl-tag"><?= e($type) ?></span><?php endif; ?>
-                                <strong><?= e($title) ?></strong>
+                                <strong><?= e($tlTitle) ?></strong>
+                                <?php if ($type !== ''): ?><span class="pf-tl-type">· <?= e($type) ?></span><?php endif; ?>
                             </p>
                             <?php if ($desc !== ''): ?><p class="pf-tl-desc"><?= e($desc) ?></p><?php endif; ?>
                         </li>
@@ -226,73 +273,86 @@ require SYH_ROOT . '/templates/header.php';
                 </section>
                 <?php endif; ?>
 
-                <?php if ($ghList): ?>
-                <section class="pf-section">
-                    <h2>开源项目</h2>
-                    <div class="pf-repos">
+                <?php if ($show['github'] && $ghList): ?>
+                <section class="pf-sec">
+                    <h2><?= e($titles['github']) ?></h2>
+                    <ul class="pf-repos">
                         <?php foreach ($ghList as $repo): ?>
-                        <a class="pf-repo" href="<?= e((string) $repo['html_url']) ?>" target="_blank" rel="noopener">
-                            <p class="pf-repo-name"><?= e((string) $repo['name']) ?></p>
-                            <p class="pf-repo-desc"><?= e((string) ($repo['description'] ?: '暂无简介')) ?></p>
-                            <span class="pf-repo-meta">
-                                <?php if (!empty($repo['language'])): ?><span>● <?= e((string) $repo['language']) ?></span><?php endif; ?>
-                                <span>★ <?= (int) $repo['stargazers_count'] ?></span>
-                                <span>Fork <?= (int) $repo['forks_count'] ?></span>
+                        <li>
+                            <a class="pf-repo" href="<?= e((string) $repo['html_url']) ?>" target="_blank" rel="noopener">
+                                <span class="pf-repo-name"><?= e((string) $repo['name']) ?></span>
+                                <span class="pf-repo-desc"><?= e((string) ($repo['description'] ?: '暂无简介')) ?></span>
+                                <span class="pf-repo-meta"><?php if (!empty($repo['language'])): ?><em><?= e((string) $repo['language']) ?></em> · <?php endif; ?>★ <?= (int) $repo['stargazers_count'] ?></span>
+                            </a>
+                        </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </section>
+                <?php endif; ?>
+
+                <?php if ($show['steam'] && $steamGames): ?>
+                <section class="pf-sec">
+                    <h2><?= e($titles['steam']) ?></h2>
+                    <div class="pf-steam-who">
+                        <?php if (!empty($steam['avatarfull'])): ?><img src="<?= e((string) $steam['avatarfull']) ?>" alt="" loading="lazy"><?php endif; ?>
+                        <span><strong><?= e((string) ($steam['personaname'] ?? 'Steam')) ?></strong> · 库里 <?= (int) $steamTotal ?> 款游戏</span>
+                        <?php if (!empty($steam['profileurl'])): ?>
+                        <a href="<?= e((string) $steam['profileurl']) ?>" target="_blank" rel="noopener">查看全部</a>
+                        <?php endif; ?>
+                    </div>
+                    <?php if ($steamStyle === 'grid'): ?>
+                    <div class="pf-games">
+                        <?php foreach ($steamGames as $g):
+                            $appid = (int) $g['appid'];
+                            $min = (int) $g['playtime_forever'];
+                            $hours = $min >= 60 ? rtrim(rtrim(number_format($min / 60, 1), '0'), '.') . ' 小时' : $min . ' 分钟';
+                            $cover = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/' . $appid . '/header.jpg';
+                            $fallback = 'https://cdn.cloudflare.steamstatic.com/steam/apps/' . $appid . '/header.jpg';
+                        ?>
+                        <?php $poster = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/' . $appid . '/library_600x900.jpg'; ?>
+                        <a class="pf-game" href="https://store.steampowered.com/app/<?= $appid ?>/" target="_blank" rel="noopener" title="<?= e((string) $g['name']) ?>">
+                            <span class="pf-game-cover"><img src="<?= $poster ?>" alt="<?= e((string) $g['name']) ?>" loading="lazy" onerror="this.onerror=null;this.src='<?= $cover ?>'"></span>
+                            <span class="pf-game-name"><?= e((string) $g['name']) ?></span>
+                            <span class="pf-game-hours"><?= e($hours) ?></span>
+                        </a>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php else: ?>
+                    <div class="pf-slist">
+                        <?php foreach ($steamGames as $g):
+                            $appid = (int) $g['appid'];
+                            $min = (int) $g['playtime_forever'];
+                            $hours = $min >= 60 ? rtrim(rtrim(number_format($min / 60, 1), '0'), '.') . ' 小时' : $min . ' 分钟';
+                            $cover = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/' . $appid . '/header.jpg';
+                            $fallback = 'https://cdn.cloudflare.steamstatic.com/steam/apps/' . $appid . '/header.jpg';
+                        ?>
+                        <a class="pf-row" href="https://store.steampowered.com/app/<?= $appid ?>/" target="_blank" rel="noopener" title="<?= e((string) $g['name']) ?>">
+                            <img src="<?= $cover ?>" alt="" loading="lazy" onerror="this.onerror=null;this.src='<?= $fallback ?>'">
+                            <span class="pf-row-info">
+                                <span class="pf-row-name"><?= e((string) $g['name']) ?></span>
+                                <span class="pf-row-meta">总游戏时间 <b><?= e($hours) ?></b><?php if (!empty($lastPlayed[$appid])): ?> · 最后运行 <b><?= e(date('Y年n月j日', (int) $lastPlayed[$appid])) ?></b><?php endif; ?></span>
                             </span>
                         </a>
                         <?php endforeach; ?>
                     </div>
+                    <?php endif; ?>
                 </section>
                 <?php endif; ?>
 
-                <?php if ($steam !== null): ?>
-                <section class="pf-section">
-                    <h2>游戏时间</h2>
-                    <div class="pf-steam">
-                        <div class="pf-steam-user">
-                            <?php if (!empty($steam['avatarfull'])): ?><img src="<?= e((string) $steam['avatarfull']) ?>" alt="" loading="lazy"><?php endif; ?>
-                            <div>
-                                <p class="pf-steam-name"><?= e((string) ($steam['personaname'] ?? 'Steam')) ?></p>
-                                <p class="pf-steam-sub">共 <?= (int) $steamTotal ?> 款游戏</p>
-                            </div>
-                        </div>
-                        <?php
-                        $maxMin = 0;
-                        foreach ($steamGames as $g) {
-                            $maxMin = max($maxMin, (int) ($g['playtime_forever'] ?? 0));
-                        }
-                        ?>
-                        <div class="pf-games">
-                            <?php foreach ($steamGames as $g):
-                                $min = (int) ($g['playtime_forever'] ?? 0);
-                                if ($min <= 0) {
-                                    continue;
-                                }
-                                $pct = $maxMin > 0 ? max(2, (int) round($min / $maxMin * 100)) : 0;
-                            ?>
-                            <div class="pf-game">
-                                <span class="pf-game-name"><?= e((string) $g['name']) ?></span>
-                                <span class="pf-game-bar"><i style="width:<?= $pct ?>%"></i></span>
-                                <span class="pf-game-hours"><?= round($min / 60, 1) ?> h</span>
-                            </div>
-                            <?php endforeach; ?>
-                        </div>
-                    </div>
-                </section>
-                <?php endif; ?>
-
-                <?php if ($achievements): ?>
-                <section class="pf-section">
-                    <h2>一些成就</h2>
-                    <div class="pf-achv">
+                <?php if ($show['achv'] && $achievements): ?>
+                <section class="pf-sec">
+                    <h2><?= e($titles['achv']) ?></h2>
+                    <ul class="pf-achv">
                         <?php foreach ($achievements as [$year, $achTitle, $achDesc]): ?>
-                        <div class="pf-achv-item">
+                        <li>
                             <span class="pf-achv-year"><?= e($year) ?></span>
-                            <p class="pf-achv-title"><?= e($achTitle) ?></p>
-                            <?php if ($achDesc !== ''): ?><p class="pf-achv-desc"><?= e($achDesc) ?></p><?php endif; ?>
-                        </div>
+                            <div class="pf-achv-body">
+                                <p class="pf-achv-title"><?= e($achTitle) ?></p>
+                                <?php if ($achDesc !== ''): ?><p class="pf-achv-desc"><?= e($achDesc) ?></p><?php endif; ?>
+                            </div>
+                        </li>
                         <?php endforeach; ?>
-                    </div>
+                    </ul>
                 </section>
                 <?php endif; ?>
             </article>

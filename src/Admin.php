@@ -1345,8 +1345,10 @@ final class Admin
             'profile_name', 'profile_title_line', 'profile_intro_text', 'profile_avatar', 'profile_location',
             'profile_email', 'profile_skills', 'profile_github_user', 'profile_github_token', 'profile_github_count',
             'profile_steam_id', 'profile_steam_key', 'profile_timeline', 'profile_achievements',
+            'profile_accent', 'profile_steam_count', 'profile_steam_style', 'profile_sec_about', 'profile_sec_timeline',
+            'profile_sec_steam', 'profile_sec_github', 'profile_sec_achv',
         ];
-        $bools = ['comment_moderation', 'comment_whitelist', 'require_name_email', 'mail_enabled', 'commenter_notify', 'live2d_enabled', 'live2d_mobile', 'live2d_bubble', 'whale_enabled', 'ai_enabled', 'ai_mod_comment', 'ai_mod_link', 'link_request_open', 'ai_cache', 'ai_show_refs', 'memorial_enabled'];
+        $bools = ['comment_moderation', 'comment_whitelist', 'require_name_email', 'mail_enabled', 'commenter_notify', 'live2d_enabled', 'live2d_mobile', 'live2d_bubble', 'whale_enabled', 'ai_enabled', 'ai_mod_comment', 'ai_mod_link', 'link_request_open', 'ai_cache', 'ai_show_refs', 'memorial_enabled', 'profile_show_about', 'profile_show_timeline', 'profile_show_steam', 'profile_show_github', 'profile_show_achv'];
         if ($method === 'POST') {
             Auth::verifyCsrf();
             $updates = [];

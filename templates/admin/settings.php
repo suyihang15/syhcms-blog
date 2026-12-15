@@ -135,36 +135,68 @@ $notifyTo = $value('notify_email') !== '' ? $value('notify_email') : Mailer::rec
 </div>
 
 <div class="admin-panel">
-    <div class="admin-panel-head"><div><h2>个人简历页</h2><p>「简历」页面的内容：简介、时间线、GitHub 仓库、Steam 游戏记录和成就。</p></div></div>
+    <div class="admin-panel-head"><div><h2>个人简历页</h2><p>「简历」页面内容，地址 <a href="/resume/" target="_blank">/resume/</a>。留空的板块会自动隐藏。</p></div></div>
     <div class="admin-form">
+        <h3 class="admin-form-group">基本资料</h3>
         <div class="admin-form-grid-2">
             <?php $text('profile_name', '姓名 / 显示名', '留空则用站点名称。'); ?>
             <?php $text('profile_title_line', '一句话头衔', '', 'text', '在读大学生 / 折腾党'); ?>
         </div>
         <div class="admin-form-grid-2">
-            <?php $text('profile_avatar', '头像地址', '留空就用名字首字生成圆形头像。'); ?>
+            <?php $text('profile_avatar', '头像地址', '留空就用名字首字生成。'); ?>
             <?php $text('profile_email', '联系邮箱', '', 'email'); ?>
         </div>
         <div class="admin-form-grid-2">
             <?php $text('profile_location', '所在地', '', 'text', '贵州'); ?>
-            <?php $text('profile_skills', '技能标签', '用逗号分隔。', 'text', 'PHP, SQLite, Docker, 剪辑'); ?>
+            <?php $text('profile_skills', '技能标签', '用逗号分隔。', 'text', 'PHP, SQLite, Docker'); ?>
         </div>
-        <?php $textarea('profile_intro_text', '简历简介', '可换行；支持在下面的正文区再写一段长一点的自我介绍。', 100); ?>
+        <?php $text('profile_accent', '主题色', '十六进制色值，留空跟随全站主色。', 'text', '#c0392b'); ?>
+        <?php $textarea('profile_intro_text', '简介', '可换行；页面正文会接在简介下面。', 90); ?>
 
+        <h3 class="admin-form-group">板块开关与标题</h3>
+        <div class="admin-form-grid-2" style="gap:4px 18px;">
+            <label class="admin-check"><input type="checkbox" name="profile_show_about" value="1"<?= (string) setting('profile_show_about', '1') === '1' ? ' checked' : '' ?>><span>显示「关于我」</span></label>
+            <?php $text('profile_sec_about', '板块标题', '', 'text', '关于我'); ?>
+            <label class="admin-check"><input type="checkbox" name="profile_show_timeline" value="1"<?= (string) setting('profile_show_timeline', '1') === '1' ? ' checked' : '' ?>><span>显示时间线</span></label>
+            <?php $text('profile_sec_timeline', '板块标题', '', 'text', '一路走来'); ?>
+            <label class="admin-check"><input type="checkbox" name="profile_show_steam" value="1"<?= (string) setting('profile_show_steam', '1') === '1' ? ' checked' : '' ?>><span>显示 Steam 卡片</span></label>
+            <?php $text('profile_sec_steam', '板块标题', '', 'text', '游戏时间'); ?>
+            <label class="admin-check"><input type="checkbox" name="profile_show_github" value="1"<?= (string) setting('profile_show_github', '1') === '1' ? ' checked' : '' ?>><span>显示 GitHub 仓库</span></label>
+            <?php $text('profile_sec_github', '板块标题', '', 'text', '开源项目'); ?>
+            <label class="admin-check"><input type="checkbox" name="profile_show_achv" value="1"<?= (string) setting('profile_show_achv', '1') === '1' ? ' checked' : '' ?>><span>显示成就徽章</span></label>
+            <?php $text('profile_sec_achv', '板块标题', '', 'text', '一些成就'); ?>
+        </div>
+
+        <h3 class="admin-form-group">GitHub</h3>
         <div class="admin-form-grid-2">
-            <?php $text('profile_github_user', 'GitHub 用户名', '填了就会自动抓取公开仓库并按星数排序。', 'text', 'suyihang15'); ?>
-            <?php $text('profile_github_count', '展示仓库数量', '最多展示几个仓库。', 'number'); ?>
+            <?php $text('profile_github_user', 'GitHub 用户名', '填写后自动抓取公开仓库。', 'text', 'suyihang15'); ?>
+            <?php $text('profile_github_count', '展示仓库数量', '', 'number', '6'); ?>
         </div>
-        <?php $text('profile_github_token', 'GitHub 令牌（可选）', '公开仓库不填也行；填了额度更宽、能看私有仓库。建议只给只读权限。', 'password'); ?>
+        <?php $text('profile_github_token', 'GitHub 令牌（可选）', '公开仓库不填也能用。填了额度更宽，建议只给只读权限。', 'password'); ?>
 
+        <h3 class="admin-form-group">Steam</h3>
         <div class="admin-form-grid-2">
-            <?php $text('profile_steam_id', 'Steam ID', '个人资料页 URL 里那串 17 位数字。'); ?>
-            <?php $text('profile_steam_key', 'Steam API Key', '在 steamcommunity.com/dev/apikey 申请。', 'password'); ?>
+            <?php $text('profile_steam_id', 'Steam ID', '个人资料页链接里那串 17 位数字。'); ?>
+            <?php $text('profile_steam_key', 'Steam Web API Key', '在 steamcommunity.com/dev/apikey 申请。', 'password'); ?>
+        </div>
+        <div class="admin-form-grid-2">
+            <?php $text('profile_steam_count', '展示游戏数量', '按游玩时长排序取前 N 个。', 'number', '12'); ?>
+            <div class="admin-form-row">
+                <label for="profile_steam_style">展示样式</label>
+                <select class="admin-select" id="profile_steam_style" name="profile_steam_style">
+                    <option value="list"<?= (string) setting('profile_steam_style', 'list') === 'list' ? ' selected' : '' ?>>列表（像 Steam 库，一行一款）</option>
+                    <option value="grid"<?= (string) setting('profile_steam_style', 'list') === 'grid' ? ' selected' : '' ?>>网格（封面卡片）</option>
+                </select>
+            </div>
         </div>
 
-        <?php $textarea('profile_timeline', '成长时间线', '一行一条，格式：年份|标题|描述|类别（类别可填 学习/游戏/生活/工作，会变不同颜色的点）。', 120); ?>
-        <?php $textarea('profile_achievements', '成就徽章', '一行一条，格式：年份|标题|描述。', 100); ?>
-        <p class="admin-muted admin-small" style="margin:0;line-height:1.7;">示例：<br>2024|开始学 PHP|第一次自己写博客程序|学习<br>2025|看了 100 部电影|记录在豆瓣|生活<br>2026|拿到奖学金|校级二等奖|学习</p>
+        <h3 class="admin-form-group">时间线</h3>
+        <?php $textarea('profile_timeline', '成长时间线', '一行一条：年份|标题|描述|类别。类别填 学习 / 游戏 / 生活 / 工作，圆点颜色不同。', 130); ?>
+        <p class="hint" style="margin:0;line-height:1.7;">示例：2025|折腾家里的 NAS|装了一堆服务，从影音库到博客|生活<br>2026|拿到奖学金|校级二等奖|学习</p>
+
+        <h3 class="admin-form-group">成就</h3>
+        <?php $textarea('profile_achievements', '成就徽章', '一行一条：年份|标题|描述。', 100); ?>
+        <p class="hint" style="margin:0;line-height:1.7;">示例：2025|博客上线|自己写的程序第一次跑起来</p>
     </div>
 </div>
 
