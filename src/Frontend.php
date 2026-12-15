@@ -378,6 +378,7 @@ final class Frontend
             'page-guestbook.php' => 'page-guestbook',
             'page-links.php'     => 'page-links',
             'page-game.php'      => 'page-game',
+            'page-profile.php'   => 'page-profile',
             default              => 'page',
         };
         $data = [

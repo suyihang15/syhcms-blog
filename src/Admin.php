@@ -1341,6 +1341,10 @@ final class Admin
             'memorial_mode', 'memorial_dates', 'memorial_from', 'memorial_to', 'memorial_title', 'memorial_text',
             'ai_base', 'ai_model', 'ai_daily_limit', 'ai_timeout', 'ai_max_tokens', 'mascot_type',
             'ai_name', 'ai_owner', 'ai_persona', 'ai_greeting', 'ai_chips', 'ai_temperature',
+            // 个人简历页
+            'profile_name', 'profile_title_line', 'profile_intro_text', 'profile_avatar', 'profile_location',
+            'profile_email', 'profile_skills', 'profile_github_user', 'profile_github_token', 'profile_github_count',
+            'profile_steam_id', 'profile_steam_key', 'profile_timeline', 'profile_achievements',
         ];
         $bools = ['comment_moderation', 'comment_whitelist', 'require_name_email', 'mail_enabled', 'commenter_notify', 'live2d_enabled', 'live2d_mobile', 'live2d_bubble', 'whale_enabled', 'ai_enabled', 'ai_mod_comment', 'ai_mod_link', 'link_request_open', 'ai_cache', 'ai_show_refs', 'memorial_enabled'];
         if ($method === 'POST') {

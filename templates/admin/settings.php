@@ -135,7 +135,41 @@ $notifyTo = $value('notify_email') !== '' ? $value('notify_email') : Mailer::rec
 </div>
 
 <div class="admin-panel">
-            <div class="admin-panel-head"><div><h2>个人资料</h2><p>关于页与首页署名信息。</p></div></div>
+    <div class="admin-panel-head"><div><h2>个人简历页</h2><p>「简历」页面的内容：简介、时间线、GitHub 仓库、Steam 游戏记录和成就。</p></div></div>
+    <div class="admin-form">
+        <div class="admin-form-grid-2">
+            <?php $text('profile_name', '姓名 / 显示名', '留空则用站点名称。'); ?>
+            <?php $text('profile_title_line', '一句话头衔', '', 'text', '在读大学生 / 折腾党'); ?>
+        </div>
+        <div class="admin-form-grid-2">
+            <?php $text('profile_avatar', '头像地址', '留空就用名字首字生成圆形头像。'); ?>
+            <?php $text('profile_email', '联系邮箱', '', 'email'); ?>
+        </div>
+        <div class="admin-form-grid-2">
+            <?php $text('profile_location', '所在地', '', 'text', '贵州'); ?>
+            <?php $text('profile_skills', '技能标签', '用逗号分隔。', 'text', 'PHP, SQLite, Docker, 剪辑'); ?>
+        </div>
+        <?php $textarea('profile_intro_text', '简历简介', '可换行；支持在下面的正文区再写一段长一点的自我介绍。', 100); ?>
+
+        <div class="admin-form-grid-2">
+            <?php $text('profile_github_user', 'GitHub 用户名', '填了就会自动抓取公开仓库并按星数排序。', 'text', 'suyihang15'); ?>
+            <?php $text('profile_github_count', '展示仓库数量', '最多展示几个仓库。', 'number'); ?>
+        </div>
+        <?php $text('profile_github_token', 'GitHub 令牌（可选）', '公开仓库不填也行；填了额度更宽、能看私有仓库。建议只给只读权限。', 'password'); ?>
+
+        <div class="admin-form-grid-2">
+            <?php $text('profile_steam_id', 'Steam ID', '个人资料页 URL 里那串 17 位数字。'); ?>
+            <?php $text('profile_steam_key', 'Steam API Key', '在 steamcommunity.com/dev/apikey 申请。', 'password'); ?>
+        </div>
+
+        <?php $textarea('profile_timeline', '成长时间线', '一行一条，格式：年份|标题|描述|类别（类别可填 学习/游戏/生活/工作，会变不同颜色的点）。', 120); ?>
+        <?php $textarea('profile_achievements', '成就徽章', '一行一条，格式：年份|标题|描述。', 100); ?>
+        <p class="admin-muted admin-small" style="margin:0;line-height:1.7;">示例：<br>2024|开始学 PHP|第一次自己写博客程序|学习<br>2025|看了 100 部电影|记录在豆瓣|生活<br>2026|拿到奖学金|校级二等奖|学习</p>
+    </div>
+</div>
+
+<div class="admin-panel">
+    <div class="admin-panel-head"><div><h2>个人资料</h2><p>关于页与首页署名信息。</p></div></div>
             <div class="admin-form">
                 <div class="admin-form-grid-2">
                     <?php $text('profile_title', '显示名称', '留空时使用站点名称。'); ?>
