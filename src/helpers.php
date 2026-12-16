@@ -295,7 +295,26 @@ function content_html(string $html): string
     // 剥离 Word 粘贴带入的 <font face="..."> 字体标签，让全文字体统一
     $html = preg_replace('/<\/?font\b[^>]*>/i', '', $html) ?? $html;
 
-    return (string) apply_filters('the_content', $html);
+        // 行内代码：把 `这样的` 转成 <code>，编辑器里随手写的反引号也能正常显示。
+    // 只处理标签之间的文本，不碰 <pre> 里的内容。
+    $parts = preg_split('/(<[^>]+>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$html];
+    $inPre = 0;
+    foreach ($parts as $k => $part) {
+        if ($part !== '' && $part[0] === '<') {
+            if (preg_match('/^<pre\b/i', $part)) {
+                $inPre++;
+            } elseif (preg_match('/^<\/pre\b/i', $part)) {
+                $inPre = max(0, $inPre - 1);
+            }
+            continue;
+        }
+        if ($inPre === 0 && str_contains($part, '`')) {
+            $parts[$k] = preg_replace('/`([^`\r\n]+)`/u', '<code>$1</code>', $part) ?? $part;
+        }
+    }
+    $html = implode('', $parts);
+
+return (string) apply_filters('the_content', $html);
 }
 
 function content_with_toc(string $html): string

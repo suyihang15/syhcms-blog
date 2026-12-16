@@ -978,6 +978,24 @@ article header {
     color: inherit;
 }
 
+/* 长代码、长链接别把版面撑出去 */
+.single .entry-content code,
+.page .entry-content code {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.single .entry-content a,
+.page .entry-content a {
+    overflow-wrap: anywhere;
+}
+
+.single .entry-content pre,
+.page .entry-content pre {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
 .single .entry-content ul,
 .single .entry-content ol {
     margin: var(--space-md) 0;
