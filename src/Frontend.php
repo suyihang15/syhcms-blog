@@ -26,9 +26,15 @@ final class Frontend
             $this->feed('rss');
             return;
         }
-        if ($bare === '/feed/atom') {
+        if ($bare === '/feed/atom' || $bare === '/atom') {
             $this->feed('atom');
             return;
+        }
+        // 兼容老 WordPress 及常见订阅地址，避免订阅器抓到 HTML 首页
+        if (in_array($bare, ['/feed.xml', '/rss.xml', '/atom.xml', '/index.php/feed', '/wp-feed'], true)
+            || (isset($_GET['feed']) && $path === '/')) {
+            $wantAtom = isset($_GET['feed']) ? stripos((string) $_GET['feed'], 'atom') !== false : $bare === '/atom.xml';
+            redirect(site_url() . ($wantAtom ? '/feed/atom/' : '/feed/'), 301);
         }
         if ($bare === '/comments/feed') {
             $this->commentFeed();
