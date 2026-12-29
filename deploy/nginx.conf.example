@@ -18,6 +18,16 @@ server {
     charset utf-8;
     client_max_body_size 20m;
 
+    # 开启压缩：RSS/Atom 源体积较大，压缩后抓取更快，避免爬虫超时抓取失败
+    gzip on;
+    gzip_min_length 1k;
+    gzip_comp_level 5;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_types application/rss+xml application/atom+xml application/rdf+xml
+               application/xml application/xml+rss text/plain text/css
+               application/javascript application/json image/svg+xml;
+
     # 伪静态：不存在的路径统一交给入口文件
     location / {
         try_files $uri $uri/ /index.php?$query_string;
